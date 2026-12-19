@@ -137,7 +137,7 @@ Available options (and their defaults)
 
 ## Use as rake task
 
-In addition, prmd can be used via rake tasks
+You can also use prmd via Rake tasks. For `t.paths`, pass a directory or explicit resource file paths. The task discovers schema files in directories but does not expand glob strings.
 
 ```ruby
 # Rakefile
@@ -148,7 +148,7 @@ require 'prmd/rake_tasks/doc'
 namespace :schema do
   Prmd::RakeTasks::Combine.new do |t|
     t.options[:meta] = 'schema/meta.json'    # use meta.yml if you prefer YAML format
-    t.paths << 'schema/schemata/api'
+    t.paths << 'schema/schemata'
     t.output_file = 'schema/api.json'
   end
 
@@ -166,17 +166,16 @@ task default: ['schema:combine', 'schema:verify', 'schema:doc']
 
 ## File Layout
 
-We suggest the following file layout for JSON schema related files:
+The Rake example above uses the following layout, relative to your project root:
 
 ```
-/docs (top-level directory for project documentation)
-  /schema (API schema documentation)
-    /schemata
-      /{resource.[json,yml]} (individual resource schema)
-    /meta.[json,yml] (overall API metadata)
-    /overview.md (preamble for generated API docs)
-    /schema.json (complete generated JSON schema file)
-    /schema.md (complete generated API documentation file)
+schema/
+  schemata/
+    resource.[json,yml] (individual resource schema)
+  meta.[json,yml] (overall API metadata)
+  overview.md (optional preamble for generated API docs)
+  api.json (complete generated JSON schema file)
+  api.md (complete generated API documentation file)
 ```
 
 where `[json,yml]` means that it could be either `json` or `yml`.
