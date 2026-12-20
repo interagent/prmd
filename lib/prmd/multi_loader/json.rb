@@ -9,7 +9,7 @@ module Prmd # :nodoc:
 
       # @see (Prmd::MultiLoader::Loader#load_data)
       def self.load_data(data)
-        ::JSON.load(data)
+        ::JSON.load(data, nil, allow_comments: true)
       end
 
       # register this loader for all .json files
