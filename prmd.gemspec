@@ -20,8 +20,9 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency "erubis", "~> 2.7"
   spec.add_dependency "json_schema", "~> 0.3", ">= 0.3.1"
+  spec.add_dependency "ostruct", "~> 0.6"
 
-  spec.add_development_dependency "bundler", "~> 2.0"
+  spec.add_development_dependency "bundler", ">= 2.0"
   spec.add_development_dependency "rake", ">= 12.3.3"
   spec.add_development_dependency "minitest", "~> 5.25"
   spec.add_development_dependency "rubocop", "~> 1.71"
