@@ -98,8 +98,13 @@ $ prmd combine --meta meta.json schemata/ > schema.json
 # Render from schema
 
 ```bash
-$ prmd render --template schemata.erb schema.json > schema.md
+$ prmd render --template ./templates schema.json > schema.md
 ```
+
+Pass the directory containing your custom templates. The main template is
+`schema.erb`, and the Markdown template for each resource is
+`schemata.md.erb`. If a template is missing from your directory, Prmd uses
+the corresponding bundled template.
 
 Typically you'll want to prepend header and overview information to
 your API documentation. You can do this with the `--prepend` flag:
