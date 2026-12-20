@@ -137,7 +137,8 @@
     end
 
     if value.key?('const')
-      description += "<br/> **constant:** `#{value['const'].to_json}`"
+      constant = value['const'].to_json.gsub('|') { '\|' }
+      description += "<br/> **constant:** `#{constant}`"
     end
 
     if value['pattern']
@@ -180,7 +181,9 @@
       else
         "`#{value['example'].to_json}`"
       end
-    elsif value.key?('const') || (types == ['array'] && value.has_key?('items')) || value.has_key?('enum')
+    elsif value.key?('const')
+      example = "`#{constant}`"
+    elsif (types == ['array'] && value.has_key?('items')) || value.has_key?('enum')
       example = "`#{schema.schema_value_example(value).to_json}`"
     elsif types.include?('null')
       example = "`null`"

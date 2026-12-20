@@ -32,8 +32,9 @@ module Prmd
 
     #
     # @param [Object] datum
+    # @param [Boolean] schema_map whether keys are names of schemas
     # @return [Object] same type as the input object
-    def convert_type_to_array(datum, options)
+    def convert_type_to_array(datum, options, schema_map = false)
       case datum
       when Array
         datum.map { |element| convert_type_to_array(element, options) }
@@ -42,8 +43,10 @@ module Prmd
           datum["type"] = [*datum["type"]]
         end
         datum.each_with_object({}) do |(k, v), hash|
-          hash[k] = if k != "example" && k != "const"
-            convert_type_to_array(v, options)
+          # In a schema map, "const" can be a property name rather than a literal.
+          hash[k] = if schema_map || (k != "example" && k != "const")
+            named = !schema_map && %w[properties patternProperties definitions $defs].include?(k)
+            convert_type_to_array(v, options, named)
           else
             v
           end

@@ -55,6 +55,14 @@ class InteragentRenderTest < Minitest::Test
     assert_match expression, markdown
   end
 
+  def test_constant_with_a_pipe_stays_in_its_table_cells
+    pointer("#/definitions/app")["properties"] = {
+      "mode" => { "type" => "string", "const" => "a|b" },
+    }
+    row = render.lines.find { |line| line.start_with?("| **mode** |") }
+    assert_equal 2, row.scan('`"a\|b"`').length
+  end
+
   def test_render_for_constant_fields
     properties = {
       "mode" => { "type" => "string", "enum" => ["other", "fixed"], "const" => "fixed" },
