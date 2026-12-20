@@ -42,7 +42,7 @@ module Prmd
           datum["type"] = [*datum["type"]]
         end
         datum.each_with_object({}) do |(k, v), hash|
-          hash[k] = if k != "example"
+          hash[k] = if k != "example" && k != "const"
             convert_type_to_array(v, options)
           else
             v
@@ -112,6 +112,8 @@ module Prmd
     def schema_value_example(value)
       if value.key?("example")
         value["example"]
+      elsif value.key?("const")
+        value["const"]
       elsif value.key?("anyOf")
         id_ref = value["anyOf"].find do |ref|
           ref["$ref"] && ref["$ref"].split("/").last == "id"
@@ -146,8 +148,8 @@ module Prmd
     def schema_example(schema)
       _, dff_schema = dereference(schema)
 
-      if dff_schema.key?("example")
-        dff_schema["example"]
+      if dff_schema.key?("example") || dff_schema.key?("const")
+        schema_value_example(dff_schema)
       elsif dff_schema.key?("properties")
         example = {}
         dff_schema["properties"].each do |key, value|
