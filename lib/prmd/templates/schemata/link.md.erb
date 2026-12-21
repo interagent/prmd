@@ -22,16 +22,16 @@
   <%- unless required.empty? %>
 #### Required Parameters
 
-<%= link_schema_properties_template.result(params: required, schema: schema, options: options) %>
+<%= link_schema_properties_template.result(params: required, schema: schema, options: options).chomp %>
 
   <%- end %>
   <%- unless optional.empty? %>
 #### Optional Parameters
 
-<%= link_schema_properties_template.result(params: optional, schema: schema, options: options) %>
+<%= link_schema_properties_template.result(params: optional, schema: schema, options: options).chomp %>
+
   <%- end %>
 <%- end %>
-
 #### Curl Example
 
 <%=
@@ -45,7 +45,7 @@
     schemata:        schemata,
     link:            link,
     path:            path
-  })
+  }).chomp
 %>
 
 #### Response Example

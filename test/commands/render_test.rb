@@ -55,6 +55,22 @@ class InteragentRenderTest < Minitest::Test
     assert_match expression, markdown
   end
 
+  def test_spacing_before_endpoint_sections
+    pointer("#/definitions/app/links/0")["schema"] = {
+      "properties" => { "name" => { "type" => "string" }, "count" => { "type" => "integer" } },
+      "required" => ["name"],
+    }
+
+    markdown = render
+    assert_match(/\|\n\n#### Optional Parameters/, markdown)
+    assert_match(/\|\n\n#### Curl Example/, markdown)
+    assert_match(/```\n\n#### Response Example/, markdown)
+  end
+
+  def test_spacing_before_curl_example_without_parameters
+    assert_match(%r{POST /apps\n```\n\n#### Curl Example}, render)
+  end
+
   private
 
   def data
