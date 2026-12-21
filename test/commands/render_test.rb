@@ -31,6 +31,63 @@ class InteragentRenderTest < Minitest::Test
     assert_match(/\*\*options\/\[OPTION2\]\.type\*\*/, markdown)
   end
 
+  def test_attribute_links_follow_the_sorted_names
+    pointer("#/definitions/app")["properties"] = {
+      "config" => {
+        "properties" => { "name" => { "$ref" => "#/definitions/config-var/definitions/name" } },
+      },
+      "config-id" => { "type" => "string" },
+    }
+
+    markdown = render
+    assert_includes markdown, "| **config-id** |"
+    assert_includes markdown, "| **[config:name](#resource-config-var)** |"
+    assert_includes markdown, '<a name="resource-config-var"></a>'
+  end
+
+  def test_array_variants_do_not_shift_the_next_attribute_link
+    pointer("#/definitions/app")["properties"] = {
+      "options" => { "$ref" => "#/definitions/config-var/definitions/options" },
+      "value" => { "$ref" => "#/definitions/config-var/definitions/value" },
+    }
+
+    markdown = render
+    assert_includes markdown, "| **[options/[OPTION1].type](#resource-config-var)** |"
+    assert_includes markdown, "| **[options/[OPTION2].type](#resource-config-var)** |"
+    assert_includes markdown, "| **[value](#resource-config-var)** |"
+  end
+
+  def test_nullable_object_links_to_the_resource_shared_by_its_properties
+    pointer("#/definitions/app")["properties"] = {
+      "config" => {
+        "type" => ["object", "null"],
+        "properties" => {
+          "name" => { "$ref" => "#/definitions/config-var/definitions/name" },
+          "value" => { "$ref" => "#/definitions/config-var/definitions/value" },
+        },
+      },
+    }
+
+    assert_includes render, "| **[config](#resource-config-var)** |"
+  end
+
+  def test_nullable_object_with_a_local_child_does_not_inherit_a_link
+    pointer("#/definitions/app")["properties"] = {
+      "config" => {
+        "type" => ["object", "null"],
+        "properties" => {
+          "name" => { "$ref" => "#/definitions/config-var/definitions/name" },
+          "local" => { "$ref" => "#/definitions/app/definitions/name" },
+        },
+      },
+    }
+
+    markdown = render
+    assert_includes markdown, "| **config** |"
+    assert_includes markdown, "| **config:local** |"
+    assert_includes markdown, "| **[config:name](#resource-config-var)** |"
+  end
+
   def test_render_for_toc
     schema = Prmd::Schema.new(data)
     template = File.expand_path(File.join(File.dirname(__FILE__), "..", "..", "lib", "prmd", "templates"))
