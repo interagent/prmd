@@ -32,8 +32,9 @@ module Prmd
 
     #
     # @param [Object] datum
+    # @param [Boolean] schema_map whether keys are names of schemas
     # @return [Object] same type as the input object
-    def convert_type_to_array(datum, options)
+    def convert_type_to_array(datum, options, schema_map = false)
       case datum
       when Array
         datum.map { |element| convert_type_to_array(element, options) }
@@ -42,8 +43,10 @@ module Prmd
           datum["type"] = [*datum["type"]]
         end
         datum.each_with_object({}) do |(k, v), hash|
-          hash[k] = if k != "example"
-            convert_type_to_array(v, options)
+          # In a schema map, "const" can be a property name rather than a literal.
+          hash[k] = if schema_map || (k != "example" && k != "const")
+            named = !schema_map && %w[properties patternProperties definitions $defs].include?(k)
+            convert_type_to_array(v, options, named)
           else
             v
           end
@@ -112,6 +115,8 @@ module Prmd
     def schema_value_example(value)
       if value.key?("example")
         value["example"]
+      elsif value.key?("const")
+        value["const"]
       elsif value.key?("anyOf")
         id_ref = value["anyOf"].find do |ref|
           ref["$ref"] && ref["$ref"].split("/").last == "id"
@@ -146,8 +151,8 @@ module Prmd
     def schema_example(schema)
       _, dff_schema = dereference(schema)
 
-      if dff_schema.key?("example")
-        dff_schema["example"]
+      if dff_schema.key?("example") || dff_schema.key?("const")
+        schema_value_example(dff_schema)
       elsif dff_schema.key?("properties")
         example = {}
         dff_schema["properties"].each do |key, value|

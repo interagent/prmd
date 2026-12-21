@@ -1,6 +1,17 @@
 require_relative "helpers"
 
 class SchemaTest < Minitest::Test
+  def test_property_named_const_is_still_a_schema
+    schema = Prmd::Schema.new({
+      "properties" => {
+        "const" => { "type" => "object", "const" => { "type" => "literal" } },
+      },
+    })
+    property = schema["properties"]["const"]
+    assert_equal ["object"], property["type"]
+    assert_equal({ "type" => "literal" }, property["const"])
+  end
+
   def test_dereference_with_ref
     key, value = user_input_schema.dereference(
       "$ref" => "#/definitions/user/definitions/id",
