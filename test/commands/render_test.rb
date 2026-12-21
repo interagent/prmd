@@ -55,6 +55,35 @@ class InteragentRenderTest < Minitest::Test
     assert_match expression, markdown
   end
 
+  def test_constant_with_a_pipe_stays_in_its_table_cells
+    pointer("#/definitions/app")["properties"] = {
+      "mode" => { "type" => "string", "const" => "a|b" },
+    }
+    row = render.lines.find { |line| line.start_with?("| **mode** |") }
+    assert_equal 2, row.scan('`"a\|b"`').length
+  end
+
+  def test_render_for_constant_fields
+    properties = {
+      "mode" => { "type" => "string", "enum" => ["other", "fixed"], "const" => "fixed" },
+      "enabled" => { "type" => "boolean", "const" => false },
+      "cleared" => { "type" => "null", "const" => nil },
+      "explicit" => { "type" => "number", "const" => 1, "example" => 1.0 },
+      "untyped" => { "const" => "only" },
+      "metadata" => { "type" => "object", "const" => { "type" => "literal" } },
+    }
+    pointer("#/definitions/app")["properties"] = properties
+
+    markdown = render
+    properties.each do |name, property|
+      row = markdown.lines.find { |line| line.start_with?("| **#{name}** |") }
+      assert_includes row, "**constant:** `#{property.fetch("const").to_json}`"
+      example = property.fetch("example", property["const"]).to_json
+      assert row.rstrip.end_with?(" | `#{example}` |"), row
+    end
+    assert_match(/\*\*mode\*\*.*\*\*one of:\*\*/, markdown)
+  end
+
   private
 
   def data
