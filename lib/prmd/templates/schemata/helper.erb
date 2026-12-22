@@ -148,7 +148,9 @@
       # markdown links.
       # Prevent patterns with * being rendered as having emphasis
       # or being an unordered list.
+      # Escape literal HTML text before introducing the Markdown escapes.
       pattern = value['pattern']
+        .gsub(/[&<>]/, '&' => '&amp;', '<' => '&lt;', '>' => '&gt;')
         .gsub(/\|/, '&vert;')
         .gsub(/\[/, '&lbrack;')
         .gsub(/\*/, '&ast;')

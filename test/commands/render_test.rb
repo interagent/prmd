@@ -100,6 +100,14 @@ class InteragentRenderTest < Minitest::Test
     assert_match(/\*\*mode\*\*.*\*\*one of:\*\*/, markdown)
   end
 
+  def test_render_for_regex_patterns_with_literal_html_characters
+    pointer("#/definitions/app")["properties"] = {
+      "kind" => { "type" => "string", "pattern" => "List<User> &lt; \"quoted\" 'plain' [a|b]*" },
+    }
+
+    assert_includes render, "<pre>List&lt;User&gt; &amp;lt; \"quoted\" 'plain' &lbrack;a&vert;b]&ast;</pre>"
+  end
+
   private
 
   def data
