@@ -1,7 +1,6 @@
 ```bash
   <%-
     data = nil
-    form_body = nil
     path = path.gsub(/{([^}]*)}/) {|match| '$' + match.gsub(/[{}]/, '').upcase}
     get_params = []
 
@@ -12,6 +11,7 @@
         get_params << Prmd::UrlGenerator.new({schema: schema, link: link, options: options}).url_params
       end
     end
+    form_body = nil
     if link['method'].upcase != 'GET'
       options = options.dup
       desc = Prmd::Link.new(link)
