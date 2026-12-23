@@ -55,6 +55,40 @@ class InteragentRenderTest < Minitest::Test
     assert_match expression, markdown
   end
 
+  def test_empty_response_defaults_to_no_content
+    link = pointer("#/definitions/app/links/0")
+    link["rel"] = "empty"
+    link["method"] = "DELETE"
+
+    response = render.split("#### Response Example", 2).last.split("</details>", 2).first
+    assert_includes response, "HTTP/1.1 204 No Content"
+    refute_includes response, "```json"
+  end
+
+  def test_explicit_response_example_overrides_empty_response_status
+    link = pointer("#/definitions/app/links/0")
+    link["rel"] = "empty"
+    link["response_example"] = {
+      "head" => "HTTP/1.1 202 Accepted",
+      "body" => '{"status":"pending"}',
+    }
+
+    response = render.split("#### Response Example", 2).last.split("</details>", 2).first
+    assert_includes response, "HTTP/1.1 202 Accepted"
+    assert_includes response, '{"status":"pending"}'
+  end
+
+  def test_default_non_empty_statuses
+    link = pointer("#/definitions/app/links/0")
+    link["rel"] = "create"
+    response = render.split("#### Response Example", 2).last.split("</details>", 2).first
+    assert_includes response, "HTTP/1.1 201 Created"
+    link["rel"] = "self"
+    link["method"] = "GET"
+    response = render.split("#### Response Example", 2).last.split("</details>", 2).first
+    assert_includes response, "HTTP/1.1 200 OK"
+  end
+
   def test_spacing_before_endpoint_sections
     pointer("#/definitions/app/links/0")["schema"] = {
       "properties" => { "name" => { "type" => "string" }, "count" => { "type" => "integer" } },
