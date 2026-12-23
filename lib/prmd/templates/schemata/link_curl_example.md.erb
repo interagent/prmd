@@ -1,7 +1,14 @@
 ```bash
   <%-
     data = nil
-    path = path.gsub(/{([^}]*)}/) {|match| '$' + match.gsub(/[{}]/, '').upcase}
+    url = if path.include?('?')
+      require 'shellwords'
+      (schema.href.to_s + path).split(/\{([A-Za-z_][A-Za-z0-9_]*)\}/).map.with_index do |part, index|
+        index.odd? ? '"${' + part.upcase + '}"' : Shellwords.escape(part)
+      end.join
+    else
+      schema.href.to_s + path.gsub(/{([^}]*)}/) {|match| '$' + match.gsub(/[{}]/, '').upcase}
+    end
     get_params = []
 
     if link.has_key?('schema')
@@ -17,9 +24,9 @@
     end
   %>
 <%- if link['method'].upcase != 'GET' %>
-$ curl -n -X <%= link['method'] %> <%= schema.href %><%= path -%><%- unless options[:http_header].empty? %> \<%- end %>
+$ curl -n -X <%= link['method'] %> <%= url -%><%- unless options[:http_header].empty? %> \<%- end %>
 <%- else %>
-$ curl -n <%= schema.href %><%= path -%><%- unless options[:http_header].empty? %> \<%- end %>
+$ curl -n <%= url -%><%- unless options[:http_header].empty? %> \<%- end %>
 <%- end %>
 <%- if !data.nil? && link['method'].upcase != 'GET' %>
   -d '<%= JSON.pretty_generate(data) %>'<%- unless options[:http_header].empty? %> \<%- end %>

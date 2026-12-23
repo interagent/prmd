@@ -115,6 +115,19 @@ class InteragentHyperSchemaVerifyTest < Minitest::Test
     assert_match(/\/my~apps does not match /, errors[0])
   end
 
+  def test_resource_link_href_with_query
+    link = pointer("#/definitions/app/links/0")
+    ref = "{(%23%2Fdefinitions%2Fapp%2Fdefinitions%2Fname)}"
+    ["/apps?name=#{ref}&before=#{ref}", "/apps?name=a%20b&next=/apps?page=2"].each do |href|
+      link["href"] = href
+      assert_empty verify, href
+    end
+    ["/my~apps?name=x", "/apps?name=a b", "/apps?name=%ZZ", "/apps?name=x#fragment"].each do |href|
+      link["href"] = href
+      refute_empty verify, href
+    end
+  end
+
   def test_resource_link_required
     pointer("#/definitions/app/links/0").delete("method")
     errors = verify

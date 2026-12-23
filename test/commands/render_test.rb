@@ -31,6 +31,13 @@ class InteragentRenderTest < Minitest::Test
     assert_match(/\*\*options\/\[OPTION2\]\.type\*\*/, markdown)
   end
 
+  def test_curl_example_keeps_query_parameters_in_one_url
+    link = pointer("#/definitions/app/links/0")
+    link["method"] = "GET"
+    link["href"] = "/apps?name={(%23%2Fdefinitions%2Fapp%2Fdefinitions%2Fname)}&page=2"
+    assert_includes render, %q($ curl -n https://example.com/apps\?name\="${APP_NAME}"\&page\=2)
+  end
+
   def test_render_for_toc
     schema = Prmd::Schema.new(data)
     template = File.expand_path(File.join(File.dirname(__FILE__), "..", "..", "lib", "prmd", "templates"))
