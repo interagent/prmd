@@ -1,6 +1,7 @@
 ```bash
   <%-
     data = nil
+    form_body = nil
     path = path.gsub(/{([^}]*)}/) {|match| '$' + match.gsub(/[{}]/, '').upcase}
     get_params = []
 
@@ -13,7 +14,14 @@
     end
     if link['method'].upcase != 'GET'
       options = options.dup
-      options[:http_header] = { 'Content-Type' => options[:content_type] }.merge(options[:http_header])
+      desc = Prmd::Link.new(link)
+      header = 'Content-Type'
+      if desc.form_encoded?
+        header = options[:http_header].keys.find { |key| key.to_s.casecmp?('Content-Type') } || header
+        form_body = desc.form_body(schema, data, options[:http_header][header])
+      end
+      content_type = form_body ? Prmd::Link::FORM_CONTENT_TYPE : options[:content_type]
+      options[:http_header] = { header => content_type }.merge(options[:http_header])
     end
   %>
 <%- if link['method'].upcase != 'GET' %>
@@ -21,8 +29,8 @@ $ curl -n -X <%= link['method'] %> <%= schema.href %><%= path -%><%- unless opti
 <%- else %>
 $ curl -n <%= schema.href %><%= path -%><%- unless options[:http_header].empty? %> \<%- end %>
 <%- end %>
-<%- if !data.nil? && link['method'].upcase != 'GET' %>
-  -d '<%= JSON.pretty_generate(data) %>'<%- unless options[:http_header].empty? %> \<%- end %>
+<%- if (form_body || !data.nil?) && link['method'].upcase != 'GET' %>
+  -d '<%= form_body || JSON.pretty_generate(data) %>'<%- unless options[:http_header].empty? %> \<%- end %>
 <%- elsif !get_params.empty? && link['method'].upcase == 'GET' %> -G \
   -d <%= get_params.join(" \\\n  -d ") %><%- unless options[:http_header].empty? %> \<%- end %>
 <%- end %>

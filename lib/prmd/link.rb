@@ -1,7 +1,10 @@
 require "ostruct"
+require "uri"
 
 module Prmd
   class Link
+    FORM_CONTENT_TYPE = "application/x-www-form-urlencoded".freeze
+
     def initialize(link_schema)
       @link_schema = link_schema
     end
@@ -12,7 +15,43 @@ module Prmd
       [@params[:required], @params[:optional]]
     end
 
+    def form_encoded?
+      form_media_type?(@link_schema["encType"])
+    end
+
+    # Forms have named fields. Use the same bracket notation as the default
+    # query examples for nested object and array fields.
+    def form_body(schema, data, content_type)
+      return if content_type && !form_media_type?(content_type)
+
+      # Older link descriptions put field definitions on the link itself.
+      if !@link_schema.key?("schema") && @link_schema["properties"].is_a?(Hash)
+        fields = @link_schema["properties"]
+        return unless fields.values.all?(Hash)
+        data = fields.transform_values do |field|
+          _, definition = schema.dereference(field)
+          schema.schema_value_example(definition)
+        end
+      end
+      URI.encode_www_form(form_fields(data)) if data.is_a?(Hash)
+    end
+
     private
+
+    def form_media_type?(value)
+      value.to_s.split(";", 2).first.to_s.strip.casecmp?(FORM_CONTENT_TYPE)
+    end
+
+    def form_fields(value, name = nil)
+      case value
+      when Hash
+        value.flat_map { |k, v| form_fields(v, name ? "#{name}[#{k}]" : k) }
+      when Array
+        value.flat_map { |v| form_fields(v, "#{name}[]") }
+      else
+        [[name, value.to_s]]
+      end
+    end
 
     def recurse_properties(schema, prefix = "", parent_required = false)
       return unless schema.has_properties?
