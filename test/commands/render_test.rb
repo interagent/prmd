@@ -108,6 +108,16 @@ class InteragentRenderTest < Minitest::Test
     assert_includes render, "<pre>List&lt;User&gt; &amp;lt; \"quoted\" 'plain' &lbrack;a&vert;b]&ast;</pre>"
   end
 
+  def test_render_for_regex_patterns_with_backslashes
+    pointer("#/definitions/app")["properties"] = {
+      "kind" => { "type" => "string", "pattern" => '\<b\> a\&b \[x\]\*\| \w+\.com' },
+    }
+
+    expected = "<pre>&bsol;&lt;b&bsol;&gt; a&bsol;&amp;b " \
+      "&bsol;&lbrack;x&bsol;]&bsol;&ast;&bsol;&vert; &bsol;w+&bsol;.com</pre>"
+    assert_includes render, expected
+  end
+
   private
 
   def data
