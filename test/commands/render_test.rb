@@ -35,7 +35,30 @@ class InteragentRenderTest < Minitest::Test
     link = pointer("#/definitions/app/links/0")
     link["method"] = "GET"
     link["href"] = "/apps?name={(%23%2Fdefinitions%2Fapp%2Fdefinitions%2Fname)}&page=2"
-    assert_includes render, %q($ curl -n https://example.com/apps\?name\="${APP_NAME}"\&page\=2)
+    assert_includes render, '$ curl -n "https://example.com/apps?name=${APP_NAME}&page=2"'
+  end
+
+  def test_curl_example_quotes_path_and_query_for_non_get_links
+    link = pointer("#/definitions/app/links/0")
+    link["method"] = "POST"
+    link["href"] = "/apps/{(%23%2Fdefinitions%2Fapp%2Fdefinitions%2Fname)}?page=2"
+    assert_includes render, '$ curl -n -X POST "https://example.com/apps/${APP_NAME}?page=2"'
+  end
+
+  def test_curl_example_expands_hyphenated_definitions_in_query
+    definitions = pointer("#/definitions/app/definitions")
+    definitions["created-at"] = definitions["name"].dup
+    link = pointer("#/definitions/app/links/0")
+    link["method"] = "GET"
+    link["href"] = "/apps?since={(%23%2Fdefinitions%2Fapp%2Fdefinitions%2Fcreated-at)}"
+    assert_includes render, '$ curl -n "https://example.com/apps?since=${APP_CREATED_AT}"'
+  end
+
+  def test_curl_example_escapes_shell_characters_in_query
+    link = pointer("#/definitions/app/links/0")
+    link["method"] = "GET"
+    link["href"] = "/apps?name=$HOME!"
+    assert_includes render, %q($ curl -n "https://example.com/apps?name=\$HOME%21")
   end
 
   def test_attribute_links_follow_the_sorted_names

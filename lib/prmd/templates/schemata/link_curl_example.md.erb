@@ -1,13 +1,15 @@
 ```bash
   <%-
     data = nil
-    url = if path.include?('?')
-      require 'shellwords'
-      (schema.href.to_s + path).split(/\{([A-Za-z_][A-Za-z0-9_]*)\}/).map.with_index do |part, index|
-        index.odd? ? '"${' + part.upcase + '}"' : Shellwords.escape(part)
-      end.join
+    url = schema.href.to_s + path
+    if path.include?('?')
+      # Quote the whole URL so the shell passes it to curl as one argument.
+      # `!` is encoded because a backslash before it stays in the argument.
+      url = url.gsub(/[\\"$`]/) {|char| "\\#{char}" }.gsub('!', '%21')
+      url = url.gsub(/{([^}]*)}/) { '${' + $1.upcase.tr('-', '_') + '}' }
+      url = "\"#{url}\""
     else
-      schema.href.to_s + path.gsub(/{([^}]*)}/) {|match| '$' + match.gsub(/[{}]/, '').upcase}
+      url = schema.href.to_s + path.gsub(/{([^}]*)}/) {|match| '$' + match.gsub(/[{}]/, '').upcase}
     end
     get_params = []
 
