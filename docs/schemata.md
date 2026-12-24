@@ -79,6 +79,8 @@ The links array MUST include an object defining each action available. Each acti
 
 * `description` - a description of the action to perform
 * `href` - the path associated with this action, use [URI templates](http://tools.ietf.org/html/rfc6570) as needed, CGI escaping any JSON pointer values used for identity
+  * MAY end with a query string, such as `/resources?state=active`. Percent-encode characters that are not valid in a query, such as `[` and `]` (`%5B` and `%5D`)
+  * for the parameters of a `GET` link, prefer `schema`, which also documents their types and whether they are required
 * `method` - the http method to be used with this action
 * `rel` - describes relation of link to resource, SHOULD be one of `["create", "destroy", "self", "instances", "update"]`
 * `title` - title for the link

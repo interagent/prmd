@@ -1,7 +1,16 @@
 ```bash
   <%-
     data = nil
-    path = path.gsub(/{([^}]*)}/) {|match| '$' + match.gsub(/[{}]/, '').upcase}
+    url = schema.href.to_s + path
+    if path.include?('?')
+      # Quote the whole URL so the shell passes it to curl as one argument.
+      # `!` is encoded because a backslash before it stays in the argument.
+      url = url.gsub(/[\\"$`]/) {|char| "\\#{char}" }.gsub('!', '%21')
+      url = url.gsub(/{([^}]*)}/) { '${' + $1.upcase.tr('-', '_') + '}' }
+      url = "\"#{url}\""
+    else
+      url = schema.href.to_s + path.gsub(/{([^}]*)}/) {|match| '$' + match.gsub(/[{}]/, '').upcase}
+    end
     get_params = []
 
     if link.has_key?('schema')
@@ -17,9 +26,9 @@
     end
   %>
 <%- if link['method'].upcase != 'GET' %>
-$ curl -n -X <%= link['method'] %> <%= schema.href %><%= path -%><%- unless options[:http_header].empty? %> \<%- end %>
+$ curl -n -X <%= link['method'] %> <%= url -%><%- unless options[:http_header].empty? %> \<%- end %>
 <%- else %>
-$ curl -n <%= schema.href %><%= path -%><%- unless options[:http_header].empty? %> \<%- end %>
+$ curl -n <%= url -%><%- unless options[:http_header].empty? %> \<%- end %>
 <%- end %>
 <%- if !data.nil? && link['method'].upcase != 'GET' %>
   -d '<%= JSON.pretty_generate(data) %>'<%- unless options[:http_header].empty? %> \<%- end %>
