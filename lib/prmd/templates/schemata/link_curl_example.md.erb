@@ -28,7 +28,7 @@
 <%- if link['method'].upcase != 'GET' %>
 $ curl -n -X <%= link['method'] %> <%= url -%><%- unless options[:http_header].empty? %> \<%- end %>
 <%- else %>
-$ curl -n <%= url -%><%- unless options[:http_header].empty? %> \<%- end %>
+$ curl -n <%= url -%><%- unless options[:http_header].empty? && get_params.empty? %> \<%- end %>
 <%- end %>
 <%- if !data.nil? && link['method'].upcase != 'GET' %>
   -d '<%= JSON.pretty_generate(data) %>'<%- unless options[:http_header].empty? %> \<%- end %>
