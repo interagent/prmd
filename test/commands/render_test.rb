@@ -61,6 +61,24 @@ class InteragentRenderTest < Minitest::Test
     assert_includes render, %q($ curl -n "https://example.com/apps?name=\$HOME%21")
   end
 
+  def test_curl_example_continues_get_parameters_without_headers
+    use_get_link_with_parameters
+    assert_includes render, "$ curl -n https://example.com/apps \\\n -G \\\n  -d name=example\n```"
+  end
+
+  def test_curl_example_continues_get_parameters_with_headers
+    use_get_link_with_parameters["http_header"] = { "X-Custom" => "a" }
+    assert_includes render,
+      "$ curl -n https://example.com/apps \\\n -G \\\n  -d name=example \\\n  -H \"X-Custom: a\"\n```"
+  end
+
+  def test_curl_example_without_parameters_or_headers_is_one_line
+    link = pointer("#/definitions/app/links/0")
+    link["method"] = "GET"
+    link.delete("schema")
+    assert_includes render, "$ curl -n https://example.com/apps\n```"
+  end
+
   def test_attribute_links_follow_the_sorted_names
     pointer("#/definitions/app")["properties"] = {
       "config" => {
@@ -388,6 +406,13 @@ class InteragentRenderTest < Minitest::Test
 
   def pointer(path)
     JsonPointer.evaluate(data, path)
+  end
+
+  def use_get_link_with_parameters
+    pointer("#/definitions/app/links/0").merge!(
+      "method" => "GET",
+      "schema" => { "properties" => { "name" => { "$ref" => "#/definitions/app/definitions/name" } } },
+    )
   end
 
   def render
