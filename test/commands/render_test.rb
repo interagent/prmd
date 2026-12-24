@@ -88,6 +88,32 @@ class InteragentRenderTest < Minitest::Test
     assert_includes markdown, "| **[config:name](#resource-config-var)** |"
   end
 
+  def test_inline_array_variants_are_named_by_their_index
+    pointer("#/definitions/app")["properties"] = {
+      "options" => {
+        "type" => ["array"],
+        "items" => {
+          "oneOf" => [
+            { "properties" => { "size" => { "type" => "integer" } } },
+            { "properties" => { "color" => { "type" => "string" } } },
+          ],
+        },
+      },
+    }
+
+    markdown = render
+    assert_includes markdown, "| **options/[0].size** |"
+    assert_includes markdown, "| **options/[1].color** |"
+  end
+
+  def test_nullable_array_of_scalars_renders_one_row
+    pointer("#/definitions/app")["properties"] = {
+      "tags" => { "type" => ["array", "null"], "items" => { "type" => "string" } },
+    }
+
+    assert_equal 1, render.lines.count { |line| line.start_with?("| **tags** |") }
+  end
+
   def test_render_for_toc
     schema = Prmd::Schema.new(data)
     template = File.expand_path(File.join(File.dirname(__FILE__), "..", "..", "lib", "prmd", "templates"))
