@@ -3,6 +3,7 @@
     attribute_rows(schema, properties).map { |row| row.first(4) }
   end
 
+  # Unused by the bundled templates, but custom copies of older ones call it.
   def extract_schemata_refs(schema, properties)
     attribute_rows(schema, properties).map(&:last)
   end
