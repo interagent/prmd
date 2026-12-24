@@ -128,6 +128,19 @@ class InteragentHyperSchemaVerifyTest < Minitest::Test
     end
   end
 
+  def test_resource_link_href_with_multiple_references
+    link = pointer("#/definitions/app/links/0")
+    ref = "{(%23%2Fdefinitions%2Fapp%2Fdefinitions%2Fname)}"
+    ["/apps/#{ref}/addons/#{ref}", "/#{ref}/#{ref}?name=#{ref}"].each do |href|
+      link["href"] = href
+      assert_empty verify, href
+    end
+    ["/apps/#{ref}?q=a b#{ref}", "/apps/#{ref}.json/#{ref}", "/apps/#{ref}/my~app/#{ref}", "/apps/{()}"].each do |href|
+      link["href"] = href
+      refute_empty verify, href
+    end
+  end
+
   def test_resource_link_required
     pointer("#/definitions/app/links/0").delete("method")
     errors = verify
