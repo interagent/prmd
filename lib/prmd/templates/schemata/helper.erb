@@ -114,6 +114,7 @@
       # markdown links.
       # Prevent patterns with * being rendered as having emphasis
       # or being an unordered list.
+      # Escape underscores and backticks to prevent emphasis and code spans.
       # Escape literal HTML text before introducing the Markdown escapes.
       # Escape backslashes too, or Markdown consumes them and shows a
       # following entity as text.
@@ -123,6 +124,8 @@
         .gsub(/\|/, '&vert;')
         .gsub(/\[/, '&lbrack;')
         .gsub(/\*/, '&ast;')
+        .gsub(/_/, '&lowbar;')
+        .gsub(/`/, '&grave;')
 
       description += "<br/> **pattern:** <pre>#{pattern}</pre>"
     end

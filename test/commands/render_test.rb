@@ -249,6 +249,16 @@ class InteragentRenderTest < Minitest::Test
     assert_includes render, expected
   end
 
+  def test_render_for_regex_patterns_with_underscores_and_backticks
+    pointer("#/definitions/app")["properties"] = {
+      "kind" => { "type" => "string", "pattern" => "__foo__ `bar` [_|`]* &lowbar; &grave;" },
+    }
+
+    expected = "<pre>&lowbar;&lowbar;foo&lowbar;&lowbar; &grave;bar&grave; " \
+      "&lbrack;&lowbar;&vert;&grave;]&ast; &amp;lowbar; &amp;grave;</pre>"
+    assert_includes render, expected
+  end
+
   private
 
   def data
