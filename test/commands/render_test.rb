@@ -38,6 +38,89 @@ class InteragentRenderTest < Minitest::Test
     assert_includes render, %q($ curl -n https://example.com/apps\?name\="${APP_NAME}"\&page\=2)
   end
 
+  def test_attribute_links_follow_the_sorted_names
+    pointer("#/definitions/app")["properties"] = {
+      "config" => {
+        "properties" => { "name" => { "$ref" => "#/definitions/config-var/definitions/name" } },
+      },
+      "config-id" => { "type" => "string" },
+    }
+
+    markdown = render
+    assert_includes markdown, "| **config-id** |"
+    assert_includes markdown, "| **[config:name](#resource-config-var)** |"
+    assert_includes markdown, '<a name="resource-config-var"></a>'
+  end
+
+  def test_array_variants_do_not_shift_the_next_attribute_link
+    pointer("#/definitions/app")["properties"] = {
+      "options" => { "$ref" => "#/definitions/config-var/definitions/options" },
+      "value" => { "$ref" => "#/definitions/config-var/definitions/value" },
+    }
+
+    markdown = render
+    assert_includes markdown, "| **[options/[OPTION1].type](#resource-config-var)** |"
+    assert_includes markdown, "| **[options/[OPTION2].type](#resource-config-var)** |"
+    assert_includes markdown, "| **[value](#resource-config-var)** |"
+  end
+
+  def test_nullable_object_links_to_the_resource_shared_by_its_properties
+    pointer("#/definitions/app")["properties"] = {
+      "config" => {
+        "type" => ["object", "null"],
+        "properties" => {
+          "name" => { "$ref" => "#/definitions/config-var/definitions/name" },
+          "value" => { "$ref" => "#/definitions/config-var/definitions/value" },
+        },
+      },
+    }
+
+    assert_includes render, "| **[config](#resource-config-var)** |"
+  end
+
+  def test_nullable_object_with_a_local_child_does_not_inherit_a_link
+    pointer("#/definitions/app")["properties"] = {
+      "config" => {
+        "type" => ["object", "null"],
+        "properties" => {
+          "name" => { "$ref" => "#/definitions/config-var/definitions/name" },
+          "local" => { "$ref" => "#/definitions/app/definitions/name" },
+        },
+      },
+    }
+
+    markdown = render
+    assert_includes markdown, "| **config** |"
+    assert_includes markdown, "| **config:local** |"
+    assert_includes markdown, "| **[config:name](#resource-config-var)** |"
+  end
+
+  def test_inline_array_variants_are_named_by_their_index
+    pointer("#/definitions/app")["properties"] = {
+      "options" => {
+        "type" => ["array"],
+        "items" => {
+          "oneOf" => [
+            { "properties" => { "size" => { "type" => "integer" } } },
+            { "properties" => { "color" => { "type" => "string" } } },
+          ],
+        },
+      },
+    }
+
+    markdown = render
+    assert_includes markdown, "| **options/[0].size** |"
+    assert_includes markdown, "| **options/[1].color** |"
+  end
+
+  def test_nullable_array_of_scalars_renders_one_row
+    pointer("#/definitions/app")["properties"] = {
+      "tags" => { "type" => ["array", "null"], "items" => { "type" => "string" } },
+    }
+
+    assert_equal 1, render.lines.count { |line| line.start_with?("| **tags** |") }
+  end
+
   def test_render_for_toc
     schema = Prmd::Schema.new(data)
     template = File.expand_path(File.join(File.dirname(__FILE__), "..", "..", "lib", "prmd", "templates"))
@@ -105,6 +188,24 @@ class InteragentRenderTest < Minitest::Test
       assert row.rstrip.end_with?(" | `#{example}` |"), row
     end
     assert_match(/\*\*mode\*\*.*\*\*one of:\*\*/, markdown)
+  end
+
+  def test_render_for_regex_patterns_with_literal_html_characters
+    pointer("#/definitions/app")["properties"] = {
+      "kind" => { "type" => "string", "pattern" => "List<User> &lt; \"quoted\" 'plain' [a|b]*" },
+    }
+
+    assert_includes render, "<pre>List&lt;User&gt; &amp;lt; \"quoted\" 'plain' &lbrack;a&vert;b]&ast;</pre>"
+  end
+
+  def test_render_for_regex_patterns_with_backslashes
+    pointer("#/definitions/app")["properties"] = {
+      "kind" => { "type" => "string", "pattern" => '\<b\> a\&b \[x\]\*\| \w+\.com' },
+    }
+
+    expected = "<pre>&bsol;&lt;b&bsol;&gt; a&bsol;&amp;b " \
+      "&bsol;&lbrack;x&bsol;]&bsol;&ast;&bsol;&vert; &bsol;w+&bsol;.com</pre>"
+    assert_includes render, expected
   end
 
   private

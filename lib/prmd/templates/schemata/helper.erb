@@ -1,17 +1,22 @@
 <%-
   def extract_attributes(schema, properties)
+    attribute_rows(schema, properties).map { |row| row.first(4) }
+  end
+
+  # Unused by the bundled templates, but custom copies of older ones call it.
+  def extract_schemata_refs(schema, properties)
+    attribute_rows(schema, properties).map(&:last)
+  end
+
+  # Keep the reference with its row as nested names are expanded and sorted.
+  def attribute_rows(schema, properties)
     attributes = []
 
     _, properties = schema.dereference(properties)
 
     properties.each do |key, value|
-      # found a reference to another element:
-      _, value = schema.dereference(value)
-
-      # include top level reference to nested things, when top level is nullable
-      if value.has_key?('type') && value['type'].include?('null') && (value.has_key?('items') || value.has_key?('properties'))
-        attributes << build_attribute(schema, key, value)
-      end
+      ref, value = schema.dereference(value)
+      nested = []
 
       if value.has_key?('anyOf')
         descriptions = []
@@ -19,8 +24,8 @@
 
         anyof = value['anyOf']
 
-        anyof.each do |ref|
-          _, nested_field = schema.dereference(ref)
+        anyof.each do |alternative|
+          _, nested_field = schema.dereference(alternative)
           descriptions << nested_field['description'] if nested_field['description']
           examples << nested_field['example'] if nested_field['example']
         end
@@ -35,81 +40,42 @@
         end
 
         example = [*examples].map { |e| "`#{e.to_json}`" }.join(" or ")
-        attributes << [key, "string", description, example]
-
-      # found a nested object
+        attributes << [key, "string", description, example, ref]
       elsif value['properties']
-        nested = extract_attributes(schema, value['properties'])
-        nested.each do |attribute|
-          attribute[0] = "#{key}:#{attribute[0]}"
-        end
-        attributes.concat(nested)
-
+        nested = attribute_rows(schema, value['properties'])
+        nested.each { |row| row[0] = "#{key}:#{row[0]}" }
       elsif array_with_nested_objects?(value['items'])
-        if value['items']['properties']
-          nested = extract_attributes(schema, value['items']['properties'])
-          nested.each do |attribute|
-            attribute[0] = "#{key}/#{attribute[0]}"
-          end
-          attributes.concat(nested)
+        items = value['items']
+        if items['properties']
+          nested = attribute_rows(schema, items['properties'])
+          nested.each { |row| row[0] = "#{key}/#{row[0]}" }
         end
-        if value['items']['oneOf']
-          value['items']['oneOf'].each_with_index do |oneof, index|
-          ref,  oneof_definition = schema.dereference(oneof)
-          oneof_name = ref ? ref.split('/').last : index
-          nested = extract_attributes(schema, oneof_definition['properties'])
-          nested.each do |attribute|
-            attribute[0] = "#{key}/[#{oneof_name.upcase}].#{attribute[0]}"
-          end
-          attributes.concat(nested)
+        (items['oneOf'] || []).each_with_index do |oneof, index|
+          variant_ref, definition = schema.dereference(oneof)
+          name = variant_ref ? variant_ref.split('/').last.upcase : index
+          rows = attribute_rows(schema, definition['properties'])
+          rows.each { |row| row[0] = "#{key}/[#{name}].#{row[0]}" }
+          nested.concat(rows)
         end
+      else
+        attributes << build_attribute(schema, key, value) + [ref]
       end
 
-      # just a regular attribute
-      else
-        attributes << build_attribute(schema, key, value)
+      if Array(value['type']).include?('null') && (value['properties'] || array_with_nested_objects?(value['items']))
+        # Link a nullable parent to the resource shared by all its children.
+        resources = nested.map { |row| row.last && row.last.split('/').first(3).join('/') }.uniq
+        ref = resources.first if resources.size == 1 && resources.first
+        attributes << build_attribute(schema, key, value) + [ref]
       end
+      attributes.concat(nested)
     end
-    attributes.map! { |key, type, description, example|
+    attributes.map! { |key, type, description, example, ref|
       if example.nil? && Prmd::DefaultExamples.key?(type)
         example = "`%s`" % Prmd::DefaultExamples[type].to_json
       end
-      [key, type, description, example]
+      [key, type, description, example, ref]
     }
-    return attributes.sort
-  end
-
-  def extract_schemata_refs(schema, properties)
-    ret = []
-    properties.keys.sort.each do |key|
-      value = properties[key]
-      ref, value = schema.dereference(value)
-      if value['properties']
-        refs = extract_schemata_refs(schema, value['properties'])
-      elsif value['items'] && value['items']['properties']
-        refs = extract_schemata_refs(schema, value['items']['properties'])
-      else
-        refs = [ref]
-      end
-      if value.has_key?('type') && value['type'].include?('null') && (value.has_key?('items') || value.has_key?('properties'))
-        # A nullable object usually isn't a reference to another schema. It's
-        # either not a reference at all, or it's a reference within the same
-        # schema. Instead, the definition of the nullable object might contain
-        # references to specific properties.
-        #
-        # If all properties refer to the same schema, we'll use that as the
-        # reference. This might even overwrite an actual, intra-schema
-        # reference.
-
-        l = refs.map {|v| v && v.split("/")[0..2]}
-        if l.uniq.size == 1 && l[0] != nil
-          ref = l[0].join("/")
-        end
-        ret << ref
-      end
-      ret.concat(refs)
-    end
-    ret
+    attributes.sort_by(&:first)
   end
 
   def build_attribute(schema, key, value)
@@ -148,7 +114,12 @@
       # markdown links.
       # Prevent patterns with * being rendered as having emphasis
       # or being an unordered list.
+      # Escape literal HTML text before introducing the Markdown escapes.
+      # Escape backslashes too, or Markdown consumes them and shows a
+      # following entity as text.
       pattern = value['pattern']
+        .gsub(/[&<>]/, '&' => '&amp;', '<' => '&lt;', '>' => '&gt;')
+        .gsub('\\') { '&bsol;' }
         .gsub(/\|/, '&vert;')
         .gsub(/\[/, '&lbrack;')
         .gsub(/\*/, '&ast;')
