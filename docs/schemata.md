@@ -155,7 +155,13 @@ Links MAY specify a different serialization than defined in [properties](#proper
 
 Properties defines the attributes that exist in the serialization of the object.
 
-The properties object MUST contain all the serialized attributes for the object. Each attribute MUST provide a [JSON pointer](http://tools.ietf.org/html/draft-ietf-appsawg-json-pointer-07) to the attribute in appropriate `definitions`, we have opted to always use absolute pointers for consistency. Properties MUST also add any data which overrides the values in definitions and SHOULD add any additional, relevant data.
+The properties object MUST contain all the serialized attributes for the object. Represent each resource property as a bare `$ref` object, an inline object, or an inline array. A bare `$ref` object contains only a [JSON pointer](http://tools.ietf.org/html/draft-ietf-appsawg-json-pointer-07) to the attribute in the appropriate `definitions`; adding a `description` sibling alone fails verification. Define scalar attributes in `definitions` and reference them. We have opted to always use absolute pointers for consistency.
+
+An inline object property, such as `owner` in the example below, MUST include its own `description`, `properties`, and `type`. This is required by the Interagent Hyper-Schema even when the nested properties are `$ref` objects pointing to definitions with descriptions.
+
+For the inline-array form, provide `description`, `items`, and `type`. Set `items` to a bare `$ref` object.
+
+If `prmd verify` reports `No subschema in "anyOf" matched.` for a property, check that it follows these rules, then check any properties nested inside it. The error names only the outermost property, even when the problem is in a nested one. A missing `description` is one possible cause of that message.
 
 ```javascript
 {
