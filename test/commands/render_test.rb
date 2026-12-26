@@ -49,6 +49,17 @@ class InteragentRenderTest < Minitest::Test
     assert_match expression, markdown
   end
 
+  def test_render_json_request_with_description_only_property
+    pointer("#/definitions/app/links/0")["schema"] = {
+      "type" => "object",
+      "properties" => { "n" => { "description" => "Description only." } },
+    }
+
+    curl = render.split("#### Curl Example", 2).last.split("```", 3)[1]
+    assert_includes curl, '-H "Content-Type: application/json"'
+    assert_match(/-d '\{\s*"n": null\s*\}'/, curl)
+  end
+
   def test_render_form_encoded_request
     link = pointer("#/definitions/app/links/0")
     link["encType"] = "application/x-www-form-urlencoded"

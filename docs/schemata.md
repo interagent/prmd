@@ -93,8 +93,9 @@ For an object-shaped form submission, set the link's `encType` to
 `application/x-www-form-urlencoded` and describe its fields in `schema`. The
 generated curl example uses an encoded form body rather than JSON. Nested object
 and array fields use bracket notation, e.g. `address[city]` and `tags[]`.
-Older form links with `properties` directly on the link are also supported if
-there is no `schema`; a field with only a description renders as an empty value.
+Without a `schema`, link-level `properties` on older form links describe fields
+in the curl example only. A field with just a description renders as an empty
+value. Use `schema` to include fields in the parameter tables too.
 
 Links that expect a custom http header MUST include the following attributes:
 * `http_header` - an object which has the key as the header name, and value as an example header value.
