@@ -180,6 +180,74 @@ class InteragentRenderTest < Minitest::Test
     assert_match expression, markdown
   end
 
+  def test_render_json_request_with_description_only_property
+    pointer("#/definitions/app/links/0")["schema"] = {
+      "type" => "object",
+      "properties" => { "n" => { "description" => "Description only." } },
+    }
+
+    curl = render.split("#### Curl Example", 2).last.split("```", 3)[1]
+    assert_includes curl, '-H "Content-Type: application/json"'
+    assert_match(/-d '\{\s*"n": null\s*\}'/, curl)
+  end
+
+  def test_render_form_encoded_request
+    link = pointer("#/definitions/app/links/0")
+    link["encType"] = "application/x-www-form-urlencoded"
+    link["schema"] = {
+      "type" => "object",
+      "example" => {
+        "product name" => "Ruby & tea + cake", "available" => false,
+        "tag" => ["a/b", "c"], "size" => { "unit" => "cm" },
+      },
+    }
+    markdown = render
+    assert_includes markdown, "-d 'product+name=Ruby+%26+tea+%2B+cake&available=false&tag%5B%5D=a%2Fb&tag%5B%5D=c&size%5Bunit%5D=cm'"
+    assert_includes markdown, '-H "Content-Type: application/x-www-form-urlencoded"'
+
+    link.delete("encType")
+    markdown = render
+    assert_includes markdown, '"product name": "Ruby & tea + cake"'
+    assert_includes markdown, '-H "Content-Type: application/json"'
+  end
+
+  def test_render_form_with_link_level_properties
+    link = pointer("#/definitions/app/links/0")
+    link["encType"] = 'Application/X-Www-Form-Urlencoded; charset="UTF-8"'
+    link["properties"] = {
+      "name" => { "description" => "name of the product" },
+      "size" => { "type" => "object", "properties" => { "unit" => { "description" => "units" } } },
+      "tags" => { "type" => "array", "items" => { "description" => "tag" } },
+    }
+
+    body = "-d 'name=&size%5Bunit%5D=&tags%5B%5D='"
+    assert_includes render, body
+    assert_includes render, '-H "Content-Type: application/x-www-form-urlencoded"'
+
+    link["schema"] = { "type" => "object", "properties" => {} }
+    assert_includes render, "-d ''"
+    refute_includes render, body
+    link.delete("schema")
+    link["method"] = "GET"
+    refute_includes render, body
+
+    link["method"] = "POST"
+    link["properties"] = { "extension" => true }
+    refute_includes render, "extension="
+  end
+
+  def test_form_request_respects_explicit_content_type_header
+    link = pointer("#/definitions/app/links/0")
+    link["encType"] = "application/x-www-form-urlencoded"
+    link["schema"] = { "properties" => { "name" => { "type" => "string" } } }
+    link["http_header"] = { "content-type" => "application/vnd.example+json" }
+
+    curl = render.split("#### Curl Example", 2).last.split("```", 3)[1]
+    assert_includes curl, '"name": "example"'
+    assert_includes curl, '-H "content-type: application/vnd.example+json"'
+    refute_match(/-H "Content-Type:/, curl)
+  end
+
   def test_render_for_regex_patterns_with_pipes
     expression = /<pre>\^&lbrack;a-z\]\(\?:&lbrack;a&vert;b\]\)&ast;&lbrack;a-z]&ast;\$/
     markdown = render

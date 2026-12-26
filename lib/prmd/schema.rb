@@ -142,7 +142,7 @@ module Prmd
         value["enum"][0]
       elsif DefaultExamples.key?(value["format"])
         DefaultExamples[value["format"]]
-      elsif DefaultExamples.key?(value["type"][0])
+      elsif value["type"]
         DefaultExamples[value["type"][0]]
       end
     end
