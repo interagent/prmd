@@ -31,6 +31,76 @@ class InteragentRenderTest < Minitest::Test
     assert_match(/\*\*options\/\[OPTION2\]\.type\*\*/, markdown)
   end
 
+  def test_reports_attributes_of_inline_object_alternatives_without_shared_properties
+    schema = Prmd::Schema.new({
+      "definitions" => {
+        "a" => {
+          "title" => "a",
+          "type" => ["object"],
+          "oneOf" => [
+            { "properties" => { "c" => { "type" => "object", "description" => "c element" } }, "additionalProperties" => false },
+            { "properties" => { "d" => { "type" => "object", "description" => "d element" } }, "additionalProperties" => false },
+          ],
+        },
+      },
+      "properties" => { "a" => { "$ref" => "#/definitions/a" } },
+    })
+    markdown = Prmd.render(schema, template: Prmd::Template.template_dirname)
+    first, second = markdown.split("<summary>Alternative 2 of 2</summary>", 2)
+
+    assert_includes first, "<summary>Alternative 1 of 2</summary>"
+    assert_includes first, "| **c** | *object* | c element |"
+    refute_includes first, "| **d** |"
+    assert_includes second, "| **d** | *object* | d element |"
+    refute_includes second, "| **c** |"
+  end
+
+  def test_resource_one_of_documents_each_object_alternative_separately
+    app = pointer("#/definitions/app")
+    app.delete("properties")
+    app["oneOf"] = [
+      { "properties" => { "value" => { "type" => "string", "example" => "text" } } },
+      { "$ref" => "#/definitions/app/definitions/other" },
+    ]
+    app["definitions"]["other"] = {
+      "properties" => { "value" => { "type" => "integer", "example" => 17 } },
+    }
+
+    first, second = render.split("<summary>Alternative 2 of 2</summary>", 2)
+    assert_includes first, "<summary>Alternative 1 of 2</summary>"
+    assert_includes first, '| **value** | *string* |  | `"text"` |'
+    refute_includes first, "| **value** | *integer* |"
+    assert_includes second, "| **value** | *integer* |  | `17` |"
+  end
+
+  def test_resource_one_of_keeps_shared_properties_in_their_own_table
+    app = pointer("#/definitions/app")
+    app["properties"] = { "shared" => { "type" => "integer" } }
+    app["oneOf"] = [
+      { "properties" => { "left" => { "type" => "string" } } },
+      { "properties" => { "right" => { "type" => "string" } } },
+    ]
+
+    common, alternatives = render.split("<summary>Alternative 1 of 2</summary>", 2)
+    assert_includes common, "| **shared** |"
+    refute_includes common, "| **left** |"
+    refute_includes alternatives, "| **shared** |"
+    assert_includes alternatives, "| **left** |"
+    assert_includes alternatives, "| **right** |"
+  end
+
+  def test_non_object_alternatives_do_not_add_an_incomplete_property_table
+    app = pointer("#/definitions/app")
+    app["oneOf"] = [
+      { "type" => "string" },
+      { "properties" => { "code" => { "type" => "integer" } } },
+    ]
+
+    markdown = render
+    assert_includes markdown, "### Attributes"
+    refute_includes markdown, "<summary>Alternative"
+  end
+
   def test_curl_example_keeps_query_parameters_in_one_url
     link = pointer("#/definitions/app/links/0")
     link["method"] = "GET"

@@ -7,6 +7,16 @@
   })
 
   title = schemata['title'].split(' - ', 2).last
+  attribute_groups = []
+  if schemata['properties'] && !schemata['properties'].empty?
+    attribute_groups << ['Details', schemata['properties']]
+  end
+  alternatives = Array(schemata['oneOf']).map { |variant| schema.dereference(variant).last['properties'] }
+  if alternatives.all? { |properties| properties.is_a?(Hash) && !properties.empty? }
+    alternatives.each_with_index do |properties, index|
+      attribute_groups << ["Alternative #{index + 1} of #{alternatives.size}", properties]
+    end
+  end
 -%>
 <%- unless options[:doc][:disable_title_and_description] %>
 <a name="resource-<%= resource %>"></a>
@@ -19,17 +29,18 @@ Stability: `<%= schemata['stability'] %>`
 <%= schemata['description'] %>
 <%- end -%>
 
-<%- if schemata['properties'] && !schemata['properties'].empty? %>
+<%- unless attribute_groups.empty? %>
 
 ### Attributes
+<%- attribute_groups.each do |label, properties| %>
 
 <details>
-  <summary>Details</summary>
+  <summary><%= label %></summary>
 
 
 | Name | Type | Description | Example |
 | ------- | ------- | ------- | ------- |
-<%- attribute_rows(schema, schemata['properties']).each do |key, type, description, example, ref| %>
+<%- attribute_rows(schema, properties).each do |key, type, description, example, ref| %>
 <%- _, section, target = ref.to_s.split("/") %>
 <%- if section == "definitions" && target && target != resource %>
 <%- name = '[%s](#resource-%s)' % [key, target] %>
@@ -40,6 +51,7 @@ Stability: `<%= schemata['stability'] %>`
 <%- end %>
 
 </details>
+<%- end %>
 
 <%- end %>
 <%- (schemata['links'] || []).each do |link, datum| %>
