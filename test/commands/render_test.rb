@@ -312,6 +312,42 @@ class InteragentRenderTest < Minitest::Test
     assert_equal 2, row.scan('`"a\|b"`').length
   end
 
+  def test_render_for_recursive_schemas
+    app = pointer("#/definitions/app")
+    app["definitions"]["name"]["example"] = "example"
+    app["properties"] = {
+      "name" => { "$ref" => "#/definitions/app/definitions/name" },
+      "parent" => { "$ref" => "#/definitions/app" },
+      "forks" => {
+        "description" => "Copies of this app.",
+        "type" => "array",
+        "items" => { "$ref" => "#/definitions/app" },
+      },
+    }
+
+    markdown = render
+    assert_includes markdown, "| **parent** | *object* | An app in our PaaS ecosystem. |  |"
+    # One level is shown, then the references inside it are left empty
+    assert_includes markdown, '| `[{"name":"example","parent":{},"forks":[]}]` |'
+    example = JSON.parse(markdown[/```json\n(.*?)```/m, 1])
+    assert_equal({ "name" => "example", "parent" => {}, "forks" => [] }, example)
+  end
+
+  def test_a_schema_used_twice_is_not_recursive
+    app = pointer("#/definitions/app")
+    app["definitions"]["owner"] = {
+      "type" => "object",
+      "properties" => { "email" => { "description" => "An address.", "type" => "string", "example" => "a@example.com" } },
+    }
+    app["properties"] = %w[creator owner].to_h { |name| [name, { "$ref" => "#/definitions/app/definitions/owner" }] }
+
+    markdown = render
+    assert_includes markdown, "**creator:email**"
+    assert_includes markdown, "**owner:email**"
+    example = JSON.parse(markdown[/```json\n(.*?)```/m, 1])
+    assert_equal({ "email" => "a@example.com" }, example["owner"])
+  end
+
   def test_render_for_constant_fields
     properties = {
       "mode" => { "type" => "string", "enum" => ["other", "fixed"], "const" => "fixed" },
