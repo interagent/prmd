@@ -43,7 +43,7 @@
           description = descriptions.last
         end
 
-        example = [*examples].map { |e| "`#{e.to_json}`" }.join(" or ")
+        example = [*examples].map { |e| table_value(e) }.join(" or ")
         attributes << [key, "string", description, example, ref]
       elsif expandable.call(value['properties'])
         nested = attribute_rows(schema, value['properties'], parents)
@@ -83,10 +83,15 @@
     attributes.sort_by(&:first)
   end
 
+  # A pipe would start another table cell, even inside a code span.
+  def table_value(value)
+    "`#{value.to_json.gsub('|') { '\|' }}`"
+  end
+
   def build_attribute(schema, key, value)
     description = value['description'] || ""
-    if value['default']
-      description += "<br/> **default:** `#{value['default'].to_json}`"
+    if value.key?('default')
+      description += "<br/> **default:** #{table_value(value['default'])}"
     end
 
     if value['minimum'] || value['maximum']
@@ -104,12 +109,11 @@
     end
 
     if value['enum']
-      description += '<br/> **one of:**' + [*value['enum']].map { |e| "`#{e.to_json}`" }.join(" or ")
+      description += '<br/> **one of:**' + [*value['enum']].map { |e| table_value(e) }.join(" or ")
     end
 
     if value.key?('const')
-      constant = value['const'].to_json.gsub('|') { '\|' }
-      description += "<br/> **constant:** `#{constant}`"
+      description += "<br/> **constant:** #{table_value(value['const'])}"
     end
 
     if value['pattern']
@@ -156,14 +160,14 @@
     types = Array(value['type'])
     if value.has_key?('example')
       example = if value['example'].is_a?(Hash) && value['example'].has_key?('oneOf')
-        value['example']['oneOf'].map { |e| "`#{e.to_json}`" }.join(" or ")
+        value['example']['oneOf'].map { |e| table_value(e) }.join(" or ")
       else
-        "`#{value['example'].to_json}`"
+        table_value(value['example'])
       end
     elsif value.key?('const')
-      example = "`#{constant}`"
+      example = table_value(value['const'])
     elsif (types == ['array'] && value.has_key?('items')) || value.has_key?('enum')
-      example = "`#{schema.schema_value_example(value).to_json}`"
+      example = table_value(schema.schema_value_example(value))
     elsif types.include?('null')
       example = "`null`"
     end
