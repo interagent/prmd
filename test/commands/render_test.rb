@@ -24,6 +24,28 @@ class InteragentRenderTest < Minitest::Test
     assert_match(/version.*v10\.9\.rc1/, markdown)
   end
 
+  def test_anyOf_leaves_the_descriptions_of_other_attributes_alone
+    app = pointer("#/definitions/app")
+    app["definitions"].merge!(
+      "id" => { "description" => "unique identifier of app", "type" => "string", "example" => "01" },
+      "name" => { "description" => "unique name of app", "type" => "string", "example" => "example" },
+    )
+    id = { "$ref" => "#/definitions/app/definitions/id" }
+    name = { "$ref" => "#/definitions/app/definitions/name" }
+    app["properties"] = {
+      "either" => { "anyOf" => [id, name] },
+      "id" => id,
+      "name" => name,
+      "owner" => { "description" => "The owner of the app.", "anyOf" => [id, name] },
+    }
+
+    markdown = render
+    assert_includes markdown, "| **either** | *string* | unique identifier or name of app |"
+    assert_includes markdown, "| **id** | *string* | unique identifier of app |"
+    assert_includes markdown, "| **name** | *string* | unique name of app |"
+    assert_includes markdown, "| **owner** | *string* | The owner of the app. |"
+  end
+
   def test_render_for_schema_with_property_defined_with_oneOf
     markdown = render
 

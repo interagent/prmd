@@ -31,12 +31,15 @@
         end
 
         # avoid repetition :}
-        description = if descriptions.size > 1
-          descriptions.first.gsub!(/ of (this )?.*/, "")
-          descriptions[1..-1].map { |d| d.gsub!(/unique /, "") }
+        # The strings belong to the schema, which other rows still need.
+        description = if value['description']
+          value['description']
+        elsif descriptions.size > 1
+          first, *others = descriptions
+          descriptions = [first.sub(/ of (this )?.*/, ""), *others.map { |d| d.gsub("unique ", "") }]
           [descriptions[0...-1].join(", "), descriptions.last].join(" or ")
         else
-          description = descriptions.last
+          descriptions.last
         end
 
         example = [*examples].map { |e| table_value(e) }.join(" or ")
