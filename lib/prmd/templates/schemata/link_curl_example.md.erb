@@ -39,7 +39,7 @@ $ curl -n -X <%= link['method'] %> <%= url -%><%- unless options[:http_header].e
 $ curl -n <%= url -%><%- unless options[:http_header].empty? && get_params.empty? %> \<%- end %>
 <%- end %>
 <%- if (form_body || !data.nil?) && link['method'].upcase != 'GET' %>
-  -d '<%= form_body || JSON.pretty_generate(data) %>'<%- unless options[:http_header].empty? %> \<%- end %>
+  -d '<%= (form_body || JSON.pretty_generate(data)).gsub("'") { "'\\''" } %>'<%- unless options[:http_header].empty? %> \<%- end %>
 <%- elsif !get_params.empty? && link['method'].upcase == 'GET' %> -G \
   -d <%= get_params.join(" \\\n  -d ") %><%- unless options[:http_header].empty? %> \<%- end %>
 <%- end %>

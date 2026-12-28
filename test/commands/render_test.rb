@@ -61,6 +61,17 @@ class InteragentRenderTest < Minitest::Test
     assert_includes render, %q($ curl -n "https://example.com/apps?name=\$HOME%21")
   end
 
+  def test_curl_example_escapes_single_quotes_in_the_request_body
+    link = pointer("#/definitions/app/links/0")
+    link["schema"] = {
+      "type" => "object",
+      "properties" => { "note" => { "description" => "A note.", "type" => "string", "example" => "it's" } },
+    }
+    # The shell has no escape inside single quotes, so end and reopen them
+    assert_includes render, %q(  "note": "it'\''s")
+  end
+
+
   def test_curl_example_continues_get_parameters_without_headers
     use_get_link_with_parameters
     assert_includes render, "$ curl -n https://example.com/apps \\\n -G \\\n  -d name=example\n```"
