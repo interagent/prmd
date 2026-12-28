@@ -312,6 +312,31 @@ class InteragentRenderTest < Minitest::Test
     assert_equal 2, row.scan('`"a\|b"`').length
   end
 
+  def test_values_with_a_pipe_stay_in_their_table_cells
+    pointer("#/definitions/app")["properties"] = {
+      "separator" => {
+        "description" => "How to join.",
+        "type" => "string",
+        "enum" => ["a|b", "a,b"],
+        "default" => "a|b",
+        "example" => "a|b",
+      },
+    }
+
+    row = render.lines.grep(/\*\*separator\*\*/).first
+    assert_equal 4, row.scan(/(?<!\\)\|/).size - 1
+    assert_includes row, '**default:** `"a\|b"`'
+    assert_includes row, '**one of:**`"a\|b"` or `"a,b"`'
+    assert_includes row, '| `"a\|b"` |'
+  end
+
+  def test_render_for_false_as_default
+    pointer("#/definitions/app")["properties"] = {
+      "archived" => { "description" => "Hidden from lists.", "type" => "boolean", "default" => false },
+    }
+    assert_includes render, "| **archived** | *boolean* | Hidden from lists.<br/> **default:** `false` |"
+  end
+
   def test_render_for_constant_fields
     properties = {
       "mode" => { "type" => "string", "enum" => ["other", "fixed"], "const" => "fixed" },
