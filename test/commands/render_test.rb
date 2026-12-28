@@ -46,6 +46,20 @@ class InteragentRenderTest < Minitest::Test
     assert_includes markdown, "| **owner** | *string* | The owner of the app. |"
   end
 
+  def test_anyOf_shows_false_and_null_examples
+    pointer("#/definitions/app")["properties"] = {
+      "maintenance" => {
+        "anyOf" => [
+          { "type" => "boolean", "example" => false },
+          { "type" => "string", "example" => "auto" },
+          { "type" => "null", "example" => nil },
+        ],
+      },
+    }
+
+    assert_includes render, '`false` or `"auto"` or `null`'
+  end
+
   def test_render_for_schema_with_property_defined_with_oneOf
     markdown = render
 
