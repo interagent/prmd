@@ -27,7 +27,7 @@
         anyof.each do |alternative|
           _, nested_field = schema.dereference(alternative)
           descriptions << nested_field['description'] if nested_field['description']
-          examples << nested_field['example'] if nested_field['example']
+          examples << nested_field['example'] if nested_field.key?('example')
         end
 
         # avoid repetition :}
