@@ -49,7 +49,7 @@ module Prmd
                 result << [param_name(key, prefix, true), CGI.escape(val.to_s)].join("=")
               end
             else
-              next unless value # ignores parameters with empty examples
+              next if value.nil? # ignores parameters with empty examples
               result << [param_name(key, prefix), CGI.escape(value.to_s)].join("=")
             end
           end
