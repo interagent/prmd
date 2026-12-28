@@ -330,11 +330,14 @@ class InteragentRenderTest < Minitest::Test
     assert_includes row, '| `"a\|b"` |'
   end
 
-  def test_render_for_false_as_default
+  def test_render_for_false_and_null_as_default
     pointer("#/definitions/app")["properties"] = {
       "archived" => { "description" => "Hidden from lists.", "type" => "boolean", "default" => false },
+      "parent" => { "description" => "Parent app.", "type" => ["null", "string"], "default" => nil },
     }
-    assert_includes render, "| **archived** | *boolean* | Hidden from lists.<br/> **default:** `false` |"
+    markdown = render
+    assert_includes markdown, "| **archived** | *boolean* | Hidden from lists.<br/> **default:** `false` |"
+    assert_includes markdown, "| **parent** | *nullable string* | Parent app.<br/> **default:** `null` |"
   end
 
   def test_render_for_constant_fields
