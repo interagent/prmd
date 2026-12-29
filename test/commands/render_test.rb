@@ -9,6 +9,28 @@ class InteragentRenderTest < Minitest::Test
     assert_match(/An app in our PaaS ecosystem./, markdown)
   end
 
+  def test_pattern_properties_without_fixed_properties
+    app = pointer("#/definitions/app")
+    app.delete("properties")
+    app["patternProperties"] = {
+      "^(dev|prod)_" => { "type" => "string", "description" => "Environment setting." },
+    }
+
+    markdown = render
+    assert_includes markdown, "### Attributes"
+    assert_includes markdown, '| **`^(dev\|prod)_`** | *string* | Environment setting. |'
+  end
+
+  def test_fixed_and_pattern_properties_both_appear
+    app = pointer("#/definitions/app")
+    app["properties"] = { "label" => { "type" => "string" } }
+    app["patternProperties"] = { "label" => { "type" => "number" } }
+
+    markdown = render
+    assert_includes markdown, "| **label** | *string* |"
+    assert_includes markdown, "| **`label`** | *number* |"
+  end
+
   def test_render_for_schema_with_property_defined_with_anyOf
     pointer("#/definitions/app").merge!({
       "properties" => {

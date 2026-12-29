@@ -19,7 +19,21 @@ Stability: `<%= schemata['stability'] %>`
 <%= schemata['description'] %>
 <%- end -%>
 
-<%- if schemata['properties'] && !schemata['properties'].empty? %>
+<%-
+  rows = attribute_rows(schema, schemata['properties'] || {})
+  patterns = schemata['patternProperties'] || {}
+  unless patterns.empty?
+    # Keep patterns distinct from literal properties with the same name.
+    pattern_rows = patterns.map do |pattern, definition|
+      delimiter = '`' * ((pattern.scan(/`+/).map(&:length).max || 0) + 1)
+      label = pattern.gsub('|') { '\|' }
+      label = " #{label} " if label.start_with?('`') || label.end_with?('`')
+      ["#{delimiter}#{label}#{delimiter}", definition]
+    end
+    rows.concat(attribute_rows(schema, pattern_rows.to_h))
+  end
+-%>
+<%- unless rows.empty? %>
 
 ### Attributes
 
@@ -29,7 +43,7 @@ Stability: `<%= schemata['stability'] %>`
 
 | Name | Type | Description | Example |
 | ------- | ------- | ------- | ------- |
-<%- attribute_rows(schema, schemata['properties']).each do |key, type, description, example, ref| %>
+<%- rows.each do |key, type, description, example, ref| %>
 <%- _, section, target = ref.to_s.split("/") %>
 <%- if section == "definitions" && target && target != resource %>
 <%- name = '[%s](#resource-%s)' % [key, target] %>
