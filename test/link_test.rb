@@ -4,6 +4,24 @@ module Prmd
   class LinkTest < Minitest::Test
     include PrmdLinkTestHelpers
 
+    def test_shared_parameter_definition_is_expanded_once_per_path
+      ref = { "$ref" => "#/definitions/person" }
+      schema = Prmd::Schema.new({
+        "definitions" => {
+          "person" => {
+            "type" => "object",
+            "properties" => { "name" => { "type" => "string" }, "parent" => ref },
+            "required" => ["name"],
+          },
+        },
+      })
+      link = Link.new("schema" => { "properties" => { "from" => ref, "to" => ref } })
+
+      required, optional = link.required_and_optional_parameters(schema)
+      assert_equal %w[from:name to:name], required.keys
+      assert_empty optional
+    end
+
     [
       {
         title: "no_required",

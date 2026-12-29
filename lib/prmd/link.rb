@@ -9,9 +9,10 @@ module Prmd
       @link_schema = link_schema
     end
 
-    def required_and_optional_parameters
+    def required_and_optional_parameters(schema = nil)
+      @schema = schema
       @params = { required: {}, optional: {} }
-      recurse_properties(Schema.new(@link_schema["schema"]), "")
+      recurse_properties(Schema.new(resolve(@link_schema["schema"])))
       [@params[:required], @params[:optional]]
     end
 
@@ -53,21 +54,32 @@ module Prmd
       end
     end
 
-    def recurse_properties(schema, prefix = "", parent_required = false)
+    def resolve(property)
+      return property unless @schema && property.is_a?(Hash) && property.key?("$ref")
+
+      @schema.dereference(property).last
+    end
+
+    def recurse_properties(schema, prefix = "", parent_required = false, parents = [])
       return unless schema.has_properties?
 
+      # Shared definitions can be used by siblings or refer back to an ancestor.
+      return if parents.any? { |properties| properties.equal?(schema.properties) }
+
+      parents += [schema.properties]
       schema.properties.keys.each do |prop_name|
         prop = schema.properties[prop_name]
         pref = "#{prefix}#{prop_name}"
         required = parent_required || schema.property_is_required?(prop_name)
 
-        handle_property(prop, pref, required)
+        handle_property(prop, pref, required, parents)
       end
     end
 
-    def handle_property(property, prefix, required = false)
+    def handle_property(property, prefix, required, parents)
+      property = resolve(property)
       if property_is_object?(property["type"])
-        recurse_properties(Schema.new(property), "#{prefix}:", required)
+        recurse_properties(Schema.new(property), "#{prefix}:", required, parents)
       else
         categorize_parameter(prefix, property, required)
       end

@@ -324,6 +324,27 @@ class InteragentRenderTest < Minitest::Test
     assert_includes response, "HTTP/1.1 200 OK"
   end
 
+  def test_required_parameters_in_referenced_objects
+    app = pointer("#/definitions/app")
+    app["definitions"]["contact"] = {
+      "type" => "object",
+      "properties" => { "name" => { "type" => "string" }, "phone" => { "type" => "string" } },
+      "required" => ["name"],
+    }
+    app["definitions"]["request"] = {
+      "type" => "object",
+      "properties" => { "contact" => { "$ref" => "#/definitions/app/definitions/contact" } },
+    }
+    app["links"][0]["schema"] = { "$ref" => "#/definitions/app/definitions/request" }
+
+    required, optional = render.split("#### Curl Example", 2).first.split("#### Optional Parameters", 2)
+    assert_includes required, "#### Required Parameters"
+    assert_includes required, "**contact:name**"
+    refute_includes required, "**contact:phone**"
+    assert_includes optional, "**contact:phone**"
+    refute_includes optional, "**contact:name**"
+  end
+
   def test_spacing_before_endpoint_sections
     pointer("#/definitions/app/links/0")["schema"] = {
       "properties" => { "name" => { "type" => "string" }, "count" => { "type" => "integer" } },
