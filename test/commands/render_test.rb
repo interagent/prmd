@@ -78,7 +78,6 @@ class InteragentRenderTest < Minitest::Test
     assert_includes render, "-d archived=false"
   end
 
-
   def test_curl_example_without_parameters_or_headers_is_one_line
     link = pointer("#/definitions/app/links/0")
     link["method"] = "GET"
