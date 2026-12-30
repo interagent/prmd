@@ -118,6 +118,12 @@ class InteragentRenderTest < Minitest::Test
       "$ curl -n https://example.com/apps \\\n -G \\\n  -d name=example \\\n  -H \"X-Custom: a\"\n```"
   end
 
+  def test_curl_example_keeps_false_query_parameters
+    use_get_link_with_parameters
+    pointer("#/definitions/app/links/0/schema/properties")["archived"] = { "type" => "boolean", "example" => false }
+    assert_includes render, "-d archived=false"
+  end
+
   def test_curl_example_without_parameters_or_headers_is_one_line
     link = pointer("#/definitions/app/links/0")
     link["method"] = "GET"
