@@ -71,7 +71,6 @@ class InteragentRenderTest < Minitest::Test
     assert_includes render, %q(  "note": "it'\''s")
   end
 
-
   def test_curl_example_continues_get_parameters_without_headers
     use_get_link_with_parameters
     assert_includes render, "$ curl -n https://example.com/apps \\\n -G \\\n  -d name=example\n```"
