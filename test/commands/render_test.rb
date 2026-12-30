@@ -66,7 +66,7 @@ class InteragentRenderTest < Minitest::Test
       "properties" => { "value" => { "type" => "integer", "example" => 17 } },
     }
 
-    first, second = render.split("<summary>Alternative 2 of 2</summary>", 2)
+    first, second = render.split("<summary>Alternative 2 of 2: other</summary>", 2)
     assert_includes first, "<summary>Alternative 1 of 2</summary>"
     assert_includes first, '| **value** | *string* |  | `"text"` |'
     refute_includes first, "| **value** | *integer* |"
@@ -89,16 +89,19 @@ class InteragentRenderTest < Minitest::Test
     assert_includes alternatives, "| **right** |"
   end
 
-  def test_non_object_alternatives_do_not_add_an_incomplete_property_table
+  def test_mixed_alternatives_keep_the_original_position_and_escape_the_title
     app = pointer("#/definitions/app")
+    app.delete("properties")
     app["oneOf"] = [
-      { "type" => "string" },
-      { "properties" => { "code" => { "type" => "integer" } } },
+      { "type" => "null" },
+      { "title" => "Card <A> & B", "properties" => { "code" => { "type" => "integer" } } },
     ]
 
     markdown = render
     assert_includes markdown, "### Attributes"
-    refute_includes markdown, "<summary>Alternative"
+    refute_includes markdown, "<summary>Alternative 1"
+    assert_includes markdown, "<summary>Alternative 2 of 2: Card &lt;A&gt; &amp; B</summary>"
+    assert_includes markdown, "| **code** |"
   end
 
   def test_curl_example_keeps_query_parameters_in_one_url

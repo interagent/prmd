@@ -11,11 +11,19 @@
   if schemata['properties'] && !schemata['properties'].empty?
     attribute_groups << ['Details', schemata['properties']]
   end
-  alternatives = Array(schemata['oneOf']).map { |variant| schema.dereference(variant).last['properties'] }
-  if alternatives.all? { |properties| properties.is_a?(Hash) && !properties.empty? }
-    alternatives.each_with_index do |properties, index|
-      attribute_groups << ["Alternative #{index + 1} of #{alternatives.size}", properties]
-    end
+  require 'cgi'
+  alternatives = Array(schemata['oneOf'])
+  alternatives.each_with_index do |variant, index|
+    ref, resolved = schema.dereference(variant)
+    next unless resolved.is_a?(Hash)
+    properties = resolved['properties']
+    next unless properties.is_a?(Hash) && !properties.empty?
+
+    label = "Alternative #{index + 1} of #{alternatives.size}"
+    name = resolved['title'].to_s.strip
+    name = ref.to_s.split('/').last.to_s if name.empty?
+    label << ": #{CGI.escapeHTML(name)}" unless name.empty?
+    attribute_groups << [label, properties]
   end
 -%>
 <%- unless options[:doc][:disable_title_and_description] %>
