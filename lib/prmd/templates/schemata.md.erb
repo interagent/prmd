@@ -14,13 +14,14 @@
   require 'cgi'
   alternatives = Array(schemata['oneOf'])
   alternatives.each_with_index do |variant, index|
+    next unless variant.is_a?(Hash)
     ref, resolved = schema.dereference(variant)
     next unless resolved.is_a?(Hash)
     properties = resolved['properties']
     next unless properties.is_a?(Hash) && !properties.empty?
 
     label = "Alternative #{index + 1} of #{alternatives.size}"
-    name = resolved['title'].to_s.strip
+    name = resolved['title'].to_s.split(' - ', 2).last.to_s.strip
     name = ref.to_s.split('/').last.to_s if name.empty?
     label << ": #{CGI.escapeHTML(name)}" unless name.empty?
     attribute_groups << [label, properties]

@@ -104,6 +104,30 @@ class InteragentRenderTest < Minitest::Test
     assert_includes markdown, "| **code** |"
   end
 
+  def test_resource_one_of_labels_drop_the_api_name_from_titles
+    app = pointer("#/definitions/app")
+    app.delete("properties")
+    app["oneOf"] = [
+      { "title" => "Example API - Card", "properties" => { "code" => { "type" => "integer" } } },
+    ]
+
+    assert_includes render, "<summary>Alternative 1 of 1: Card</summary>"
+  end
+
+  def test_resource_one_of_skips_boolean_alternatives
+    app = pointer("#/definitions/app")
+    app.delete("properties")
+    app["oneOf"] = [
+      true,
+      { "properties" => { "code" => { "type" => "integer" } } },
+    ]
+
+    markdown = render
+    refute_includes markdown, "<summary>Alternative 1"
+    assert_includes markdown, "<summary>Alternative 2 of 2</summary>"
+    assert_includes markdown, "| **code** |"
+  end
+
   def test_curl_example_keeps_query_parameters_in_one_url
     link = pointer("#/definitions/app/links/0")
     link["method"] = "GET"
