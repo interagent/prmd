@@ -63,9 +63,6 @@ module Prmd
     def recurse_properties(schema, prefix = "", parent_required = false, parents = [])
       return unless schema.has_properties?
 
-      # Shared definitions can be used by siblings or refer back to an ancestor.
-      return if parents.any? { |properties| properties.equal?(schema.properties) }
-
       parents += [schema.properties]
       schema.properties.keys.each do |prop_name|
         prop = schema.properties[prop_name]
@@ -78,11 +75,14 @@ module Prmd
 
     def handle_property(property, prefix, required, parents)
       property = resolve(property)
-      if property_is_object?(property["type"])
-        recurse_properties(Schema.new(property), "#{prefix}:", required, parents)
-      else
-        categorize_parameter(prefix, property, required)
+      children = Schema.new(property) if property_is_object?(property["type"])
+      # A leaf or a back-reference still needs a row of its own.
+      if !children&.has_properties? || parents.any? { |props| props.equal?(children.properties) }
+        return categorize_parameter(prefix, property, required)
       end
+
+      categorize_parameter(prefix, property, required) if property["type"].include?("null")
+      recurse_properties(children, "#{prefix}:", required, parents)
     end
 
     def property_is_object?(type)

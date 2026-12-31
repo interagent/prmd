@@ -19,7 +19,7 @@ module Prmd
 
       required, optional = link.required_and_optional_parameters(schema)
       assert_equal %w[from:name to:name], required.keys
-      assert_empty optional
+      assert_equal %w[from:parent to:parent], optional.keys
     end
 
     [

@@ -324,6 +324,28 @@ class InteragentRenderTest < Minitest::Test
     assert_includes response, "HTTP/1.1 200 OK"
   end
 
+  def test_referenced_free_form_and_nullable_objects
+    app = pointer("#/definitions/app")
+    app["definitions"]["metadata"] = { "type" => "object" }
+    app["definitions"]["owner"] = {
+      "type" => ["object", "null"],
+      "properties" => { "name" => { "type" => "string" } },
+    }
+    app["links"][0]["schema"] = {
+      "type" => "object",
+      "properties" => {
+        "metadata" => { "$ref" => "#/definitions/app/definitions/metadata" },
+        "owner" => { "$ref" => "#/definitions/app/definitions/owner" },
+      },
+      "required" => ["metadata"],
+    }
+
+    required, optional = render.split("#### Curl Example", 2).first.split("#### Optional Parameters", 2)
+    assert_includes required, "**metadata** | *object*"
+    assert_includes optional, "**owner** | *nullable object*"
+    assert_includes optional, "**owner:name**"
+  end
+
   def test_required_parameters_in_referenced_objects
     app = pointer("#/definitions/app")
     app["definitions"]["contact"] = {
