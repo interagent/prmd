@@ -1,4 +1,20 @@
 <%-
+  def resource_attribute_rows(schema, resource)
+    properties = resource['properties']
+    rows = properties.is_a?(Hash) ? attribute_rows(schema, properties) : []
+    patterns = resource['patternProperties']
+    return rows unless patterns.is_a?(Hash) && !patterns.empty?
+
+    # Keep patterns distinct from literal properties with the same name.
+    pattern_rows = patterns.map do |pattern, definition|
+      delimiter = '`' * ((pattern.scan(/`+/).map(&:length).max || 0) + 1)
+      label = pattern.gsub('|') { '\|' }
+      label = " #{label} " if label.start_with?('`') || label.end_with?('`')
+      ["#{delimiter}#{label}#{delimiter}", definition]
+    end
+    rows.concat(attribute_rows(schema, pattern_rows.to_h))
+  end
+
   def extract_attributes(schema, properties)
     attribute_rows(schema, properties).map { |row| row.first(4) }
   end

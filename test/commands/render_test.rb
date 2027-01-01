@@ -21,6 +21,21 @@ class InteragentRenderTest < Minitest::Test
     assert_includes markdown, '| **`^(dev\|prod)_`** | *string* | Environment setting. |'
   end
 
+  def test_pattern_properties_stay_with_their_alternative
+    app = pointer("#/definitions/app")
+    app.delete("properties")
+    app["oneOf"] = [
+      { "patternProperties" => { "^first" => { "type" => "number" } } },
+      { "properties" => { "second" => { "type" => "string" } } },
+    ]
+
+    first, second = render.split("<summary>Alternative 2 of 2</summary>", 2)
+    assert_includes first, "<summary>Alternative 1 of 2</summary>"
+    assert_includes first, "| **`^first`** | *number* |"
+    refute_includes second, "`^first`"
+    assert_includes second, "| **second** | *string* |"
+  end
+
   def test_fixed_and_pattern_properties_both_appear
     app = pointer("#/definitions/app")
     app["properties"] = { "label" => { "type" => "string" } }
@@ -89,6 +104,103 @@ class InteragentRenderTest < Minitest::Test
     assert_match(/\*\*options\/\[OPTION2\]\.type\*\*/, markdown)
   end
 
+  def test_reports_attributes_of_inline_object_alternatives_without_shared_properties
+    schema = Prmd::Schema.new({
+      "definitions" => {
+        "a" => {
+          "title" => "a",
+          "type" => ["object"],
+          "oneOf" => [
+            { "properties" => { "c" => { "type" => "object", "description" => "c element" } }, "additionalProperties" => false },
+            { "properties" => { "d" => { "type" => "object", "description" => "d element" } }, "additionalProperties" => false },
+          ],
+        },
+      },
+      "properties" => { "a" => { "$ref" => "#/definitions/a" } },
+    })
+    markdown = Prmd.render(schema, template: Prmd::Template.template_dirname)
+    first, second = markdown.split("<summary>Alternative 2 of 2</summary>", 2)
+
+    assert_includes first, "<summary>Alternative 1 of 2</summary>"
+    assert_includes first, "| **c** | *object* | c element |"
+    refute_includes first, "| **d** |"
+    assert_includes second, "| **d** | *object* | d element |"
+    refute_includes second, "| **c** |"
+  end
+
+  def test_resource_one_of_documents_each_object_alternative_separately
+    app = pointer("#/definitions/app")
+    app.delete("properties")
+    app["oneOf"] = [
+      { "properties" => { "value" => { "type" => "string", "example" => "text" } } },
+      { "$ref" => "#/definitions/app/definitions/other" },
+    ]
+    app["definitions"]["other"] = {
+      "properties" => { "value" => { "type" => "integer", "example" => 17 } },
+    }
+
+    first, second = render.split("<summary>Alternative 2 of 2: other</summary>", 2)
+    assert_includes first, "<summary>Alternative 1 of 2</summary>"
+    assert_includes first, '| **value** | *string* |  | `"text"` |'
+    refute_includes first, "| **value** | *integer* |"
+    assert_includes second, "| **value** | *integer* |  | `17` |"
+  end
+
+  def test_resource_one_of_keeps_shared_properties_in_their_own_table
+    app = pointer("#/definitions/app")
+    app["properties"] = { "shared" => { "type" => "integer" } }
+    app["oneOf"] = [
+      { "properties" => { "left" => { "type" => "string" } } },
+      { "properties" => { "right" => { "type" => "string" } } },
+    ]
+
+    common, alternatives = render.split("<summary>Alternative 1 of 2</summary>", 2)
+    assert_includes common, "| **shared** |"
+    refute_includes common, "| **left** |"
+    refute_includes alternatives, "| **shared** |"
+    assert_includes alternatives, "| **left** |"
+    assert_includes alternatives, "| **right** |"
+  end
+
+  def test_mixed_alternatives_keep_the_original_position_and_escape_the_title
+    app = pointer("#/definitions/app")
+    app.delete("properties")
+    app["oneOf"] = [
+      { "type" => "null" },
+      { "title" => "Card <A> & B", "properties" => { "code" => { "type" => "integer" } } },
+    ]
+
+    markdown = render
+    assert_includes markdown, "### Attributes"
+    refute_includes markdown, "<summary>Alternative 1"
+    assert_includes markdown, "<summary>Alternative 2 of 2: Card &lt;A&gt; &amp; B</summary>"
+    assert_includes markdown, "| **code** |"
+  end
+
+  def test_resource_one_of_labels_drop_the_api_name_from_titles
+    app = pointer("#/definitions/app")
+    app.delete("properties")
+    app["oneOf"] = [
+      { "title" => "Example API - Card", "properties" => { "code" => { "type" => "integer" } } },
+    ]
+
+    assert_includes render, "<summary>Alternative 1 of 1: Card</summary>"
+  end
+
+  def test_resource_one_of_skips_boolean_alternatives
+    app = pointer("#/definitions/app")
+    app.delete("properties")
+    app["oneOf"] = [
+      true,
+      { "properties" => { "code" => { "type" => "integer" } } },
+    ]
+
+    markdown = render
+    refute_includes markdown, "<summary>Alternative 1"
+    assert_includes markdown, "<summary>Alternative 2 of 2</summary>"
+    assert_includes markdown, "| **code** |"
+  end
+
   def test_curl_example_keeps_query_parameters_in_one_url
     link = pointer("#/definitions/app/links/0")
     link["method"] = "GET"
@@ -119,6 +231,16 @@ class InteragentRenderTest < Minitest::Test
     assert_includes render, %q($ curl -n "https://example.com/apps?name=\$HOME%21")
   end
 
+  def test_curl_example_escapes_single_quotes_in_the_request_body
+    link = pointer("#/definitions/app/links/0")
+    link["schema"] = {
+      "type" => "object",
+      "properties" => { "note" => { "description" => "A note.", "type" => "string", "example" => "it's" } },
+    }
+    # The shell has no escape inside single quotes, so end and reopen them
+    assert_includes render, %q(  "note": "it'\''s")
+  end
+
   def test_curl_example_continues_get_parameters_without_headers
     use_get_link_with_parameters
     assert_includes render, "$ curl -n https://example.com/apps \\\n -G \\\n  -d name=example\n```"
@@ -128,6 +250,12 @@ class InteragentRenderTest < Minitest::Test
     use_get_link_with_parameters["http_header"] = { "X-Custom" => "a" }
     assert_includes render,
       "$ curl -n https://example.com/apps \\\n -G \\\n  -d name=example \\\n  -H \"X-Custom: a\"\n```"
+  end
+
+  def test_curl_example_keeps_false_query_parameters
+    use_get_link_with_parameters
+    pointer("#/definitions/app/links/0/schema/properties")["archived"] = { "type" => "boolean", "example" => false }
+    assert_includes render, "-d archived=false"
   end
 
   def test_curl_example_without_parameters_or_headers_is_one_line

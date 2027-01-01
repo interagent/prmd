@@ -7,6 +7,24 @@
   })
 
   title = schemata['title'].split(' - ', 2).last
+  attribute_groups = []
+  rows = resource_attribute_rows(schema, schemata)
+  attribute_groups << ['Details', rows] unless rows.empty?
+  require 'cgi'
+  alternatives = Array(schemata['oneOf'])
+  alternatives.each_with_index do |variant, index|
+    next unless variant.is_a?(Hash)
+    ref, resolved = schema.dereference(variant)
+    next unless resolved.is_a?(Hash)
+    rows = resource_attribute_rows(schema, resolved)
+    next if rows.empty?
+
+    label = "Alternative #{index + 1} of #{alternatives.size}"
+    name = resolved['title'].to_s.split(' - ', 2).last.to_s.strip
+    name = ref.to_s.split('/').last.to_s if name.empty?
+    label << ": #{CGI.escapeHTML(name)}" unless name.empty?
+    attribute_groups << [label, rows]
+  end
 -%>
 <%- unless options[:doc][:disable_title_and_description] %>
 <a name="resource-<%= resource %>"></a>
@@ -19,26 +37,13 @@ Stability: `<%= schemata['stability'] %>`
 <%= schemata['description'] %>
 <%- end -%>
 
-<%-
-  rows = attribute_rows(schema, schemata['properties'] || {})
-  patterns = schemata['patternProperties'] || {}
-  unless patterns.empty?
-    # Keep patterns distinct from literal properties with the same name.
-    pattern_rows = patterns.map do |pattern, definition|
-      delimiter = '`' * ((pattern.scan(/`+/).map(&:length).max || 0) + 1)
-      label = pattern.gsub('|') { '\|' }
-      label = " #{label} " if label.start_with?('`') || label.end_with?('`')
-      ["#{delimiter}#{label}#{delimiter}", definition]
-    end
-    rows.concat(attribute_rows(schema, pattern_rows.to_h))
-  end
--%>
-<%- unless rows.empty? %>
+<%- unless attribute_groups.empty? %>
 
 ### Attributes
+<%- attribute_groups.each do |label, rows| %>
 
 <details>
-  <summary>Details</summary>
+  <summary><%= label %></summary>
 
 
 | Name | Type | Description | Example |
@@ -54,6 +59,7 @@ Stability: `<%= schemata['stability'] %>`
 <%- end %>
 
 </details>
+<%- end %>
 
 <%- end %>
 <%- (schemata['links'] || []).each do |link, datum| %>
