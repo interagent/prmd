@@ -79,7 +79,7 @@ module Prmd
       return categorize_parameter(prefix, property, required) unless children&.has_properties?
 
       # The table also expands properties. Only the classifier should visit children.
-      row = property.reject { |key, _| key == "properties" }
+      row = property.except("properties")
       if parents.any? { |props| props.equal?(children.properties) }
         return categorize_parameter(prefix, row, required)
       end
