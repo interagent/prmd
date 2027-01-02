@@ -50,7 +50,7 @@
         nested.each { |row| row[0] = "#{key}:#{row[0]}" }
       elsif array_with_nested_objects?(value['items'])
         items = value['items']
-        if items['properties']
+        if expandable.call(items['properties'])
           nested = attribute_rows(schema, items['properties'], parents)
           nested.each { |row| row[0] = "#{key}/#{row[0]}" }
         end
@@ -62,11 +62,10 @@
           rows.each { |row| row[0] = "#{key}/[#{name}].#{row[0]}" }
           nested.concat(rows)
         end
-      else
-        attributes << build_attribute(schema, key, value) + [ref]
       end
 
-      if Array(value['type']).include?('null') && (value['properties'] || array_with_nested_objects?(value['items']))
+      nullable = Array(value['type']).include?('null')
+      if !value.has_key?('anyOf') && (nested.empty? || nullable)
         # Link a nullable parent to the resource shared by all its children.
         resources = nested.map { |row| row.last && row.last.split('/').first(3).join('/') }.uniq
         ref = resources.first if resources.size == 1 && resources.first

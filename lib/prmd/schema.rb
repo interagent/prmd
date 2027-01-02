@@ -137,10 +137,15 @@ module Prmd
           else
             [items["example"]]
           end
-        elsif @example_path.key?(items["properties"])
+        elsif @example_path.key?(items["properties"]) || @example_path.key?(value["items"])
           [] # the items are what this example is part of
         else
-          [schema_example(items)]
+          begin
+            @example_path[value["items"]] = true
+            [schema_example(items)]
+          ensure
+            @example_path.delete(value["items"])
+          end
         end
       elsif value.key?("enum")
         value["enum"][0]
