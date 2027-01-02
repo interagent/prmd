@@ -437,6 +437,68 @@ class InteragentRenderTest < Minitest::Test
     assert_includes response, "HTTP/1.1 200 OK"
   end
 
+  def test_referenced_free_form_and_nullable_objects
+    app = pointer("#/definitions/app")
+    app["definitions"]["metadata"] = { "type" => "object" }
+    app["definitions"]["owner"] = {
+      "type" => ["object", "null"],
+      "properties" => { "name" => { "type" => "string" }, "age" => { "type" => "integer" } },
+      "required" => ["name"],
+    }
+    app["links"][0]["schema"] = {
+      "type" => "object",
+      "properties" => {
+        "metadata" => { "$ref" => "#/definitions/app/definitions/metadata" },
+        "owner" => { "$ref" => "#/definitions/app/definitions/owner" },
+      },
+      "required" => ["metadata"],
+    }
+
+    required, optional = render.split("#### Curl Example", 2).first.split("#### Optional Parameters", 2)
+    assert_includes required, "**metadata** | *object*"
+    assert_includes optional, "**owner** | *nullable object*"
+    assert_equal 1, required.scan("**owner:name**").size
+    refute_includes optional, "**owner:name**"
+    assert_equal 1, optional.scan("**owner**").size
+    assert_equal 1, optional.scan("**owner:age**").size
+    refute_includes required, "**owner:age**"
+  end
+
+  def test_recursive_parameter_stops_at_the_back_reference
+    app = pointer("#/definitions/app")
+    ref = { "$ref" => "#/definitions/app/definitions/node" }
+    app["definitions"]["node"] = {
+      "type" => "object",
+      "example" => {},
+      "properties" => { "child" => ref },
+    }
+    app["links"][0]["schema"] = { "type" => "object", "properties" => { "node" => ref } }
+    markdown = render
+    assert_equal 1, markdown.scan("**node:child**").size
+    refute_includes markdown, "**node:child:child**"
+  end
+
+  def test_required_parameters_in_referenced_objects
+    app = pointer("#/definitions/app")
+    app["definitions"]["contact"] = {
+      "type" => "object",
+      "properties" => { "name" => { "type" => "string" }, "phone" => { "type" => "string" } },
+      "required" => ["name"],
+    }
+    app["definitions"]["request"] = {
+      "type" => "object",
+      "properties" => { "contact" => { "$ref" => "#/definitions/app/definitions/contact" } },
+    }
+    app["links"][0]["schema"] = { "$ref" => "#/definitions/app/definitions/request" }
+
+    required, optional = render.split("#### Curl Example", 2).first.split("#### Optional Parameters", 2)
+    assert_includes required, "#### Required Parameters"
+    assert_includes required, "**contact:name**"
+    refute_includes required, "**contact:phone**"
+    assert_includes optional, "**contact:phone**"
+    refute_includes optional, "**contact:name**"
+  end
+
   def test_spacing_before_endpoint_sections
     pointer("#/definitions/app/links/0")["schema"] = {
       "properties" => { "name" => { "type" => "string" }, "count" => { "type" => "integer" } },

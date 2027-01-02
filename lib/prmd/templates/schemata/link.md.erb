@@ -15,9 +15,9 @@
 <%= link['method'] %> <%= path %>
 ```
 
-<%- if link.has_key?('schema') && link['schema'].has_key?('properties') %>
+<%- if link['schema'].is_a?(Hash) %>
   <%-
-    required, optional = Prmd::Link.new(link).required_and_optional_parameters
+    required, optional = Prmd::Link.new(link).required_and_optional_parameters(schema)
   %>
   <%- unless required.empty? %>
 #### Required Parameters
