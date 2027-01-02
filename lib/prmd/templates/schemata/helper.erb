@@ -9,10 +9,14 @@
   end
 
   # Keep the reference with its row as nested names are expanded and sorted.
-  def attribute_rows(schema, properties)
+  # `parents` has the properties around these ones. A recursive schema gets one
+  # row that links to the resource instead of being expanded forever.
+  def attribute_rows(schema, properties, parents = [])
     attributes = []
 
     _, properties = schema.dereference(properties)
+    parents += [properties]
+    expandable = ->(nested) { nested && parents.none? { |parent| parent.equal?(nested) } }
 
     properties.each do |key, value|
       ref, value = schema.dereference(value)
@@ -44,27 +48,27 @@
 
         example = [*examples].map { |e| table_value(e) }.join(" or ")
         attributes << [key, "string", description, example, ref]
-      elsif value['properties']
-        nested = attribute_rows(schema, value['properties'])
+      elsif expandable.call(value['properties'])
+        nested = attribute_rows(schema, value['properties'], parents)
         nested.each { |row| row[0] = "#{key}:#{row[0]}" }
       elsif array_with_nested_objects?(value['items'])
         items = value['items']
-        if items['properties']
-          nested = attribute_rows(schema, items['properties'])
+        if expandable.call(items['properties'])
+          nested = attribute_rows(schema, items['properties'], parents)
           nested.each { |row| row[0] = "#{key}/#{row[0]}" }
         end
         (items['oneOf'] || []).each_with_index do |oneof, index|
           variant_ref, definition = schema.dereference(oneof)
           name = variant_ref ? variant_ref.split('/').last.upcase : index
-          rows = attribute_rows(schema, definition['properties'])
+          next unless expandable.call(definition['properties'])
+          rows = attribute_rows(schema, definition['properties'], parents)
           rows.each { |row| row[0] = "#{key}/[#{name}].#{row[0]}" }
           nested.concat(rows)
         end
-      else
-        attributes << build_attribute(schema, key, value) + [ref]
       end
 
-      if Array(value['type']).include?('null') && (value['properties'] || array_with_nested_objects?(value['items']))
+      nullable = Array(value['type']).include?('null')
+      if !value.has_key?('anyOf') && (nested.empty? || nullable)
         # Link a nullable parent to the resource shared by all its children.
         resources = nested.map { |row| row.last && row.last.split('/').first(3).join('/') }.uniq
         ref = resources.first if resources.size == 1 && resources.first

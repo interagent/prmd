@@ -461,6 +461,74 @@ class InteragentRenderTest < Minitest::Test
     assert_equal 2, row.scan('`"a\|b"`').length
   end
 
+  def test_render_for_recursive_schemas
+    app = pointer("#/definitions/app")
+    app["definitions"]["name"]["example"] = "example"
+    app["properties"] = {
+      "name" => { "$ref" => "#/definitions/app/definitions/name" },
+      "parent" => { "$ref" => "#/definitions/app" },
+      "forks" => {
+        "description" => "Copies of this app.",
+        "type" => "array",
+        "items" => { "$ref" => "#/definitions/app" },
+      },
+    }
+
+    markdown = render
+    assert_includes markdown, "| **parent** | *object* | An app in our PaaS ecosystem. |  |"
+    # One level is shown, then the references inside it are left empty
+    assert_includes markdown, '| `[{"name":"example","parent":{},"forks":[]}]` |'
+    example = JSON.parse(markdown[/```json\n(.*?)```/m, 1])
+    assert_equal({ "name" => "example", "parent" => {}, "forks" => [] }, example)
+  end
+
+  def test_recursive_arrays_and_nullable_references_have_one_row
+    app = pointer("#/definitions/app")
+    replies = { "$ref" => "#/definitions/app/definitions/replies" }
+    tree = { "$ref" => "#/definitions/app/definitions/tree" }
+    app["definitions"]["replies"] = {
+      "type" => "array",
+      "items" => { "type" => "object", "properties" => { "replies" => replies } },
+    }
+    app["definitions"]["tree"] = { "type" => "array", "items" => tree }
+    app["properties"] = {
+      "parent" => { "$ref" => "#/definitions/app", "type" => ["object", "null"] },
+      "replies" => replies,
+      "variants" => { "type" => "array", "items" => { "oneOf" => [{ "$ref" => "#/definitions/app" }] } },
+      "tree" => tree,
+    }
+    markdown = render
+    %w[parent replies/replies variants tree].each do |key|
+      assert_equal 1, markdown.scan("**#{key}**").size, key
+    end
+    example = JSON.parse(markdown[/```json\n(.*?)```/m, 1])
+    assert_equal [[]], example["tree"]
+  end
+
+  def test_mutual_references_stop_at_the_original_resource
+    app = pointer("#/definitions/app")
+    app["definitions"]["account"] = {
+      "type" => "object", "properties" => { "app" => { "$ref" => "#/definitions/app" } },
+    }
+    app["properties"] = { "account" => { "$ref" => "#/definitions/app/definitions/account" } }
+    assert_equal 1, render.scan("**account:app**").size
+  end
+
+  def test_a_schema_used_twice_is_not_recursive
+    app = pointer("#/definitions/app")
+    app["definitions"]["owner"] = {
+      "type" => "object",
+      "properties" => { "email" => { "description" => "An address.", "type" => "string", "example" => "a@example.com" } },
+    }
+    app["properties"] = %w[creator owner].to_h { |name| [name, { "$ref" => "#/definitions/app/definitions/owner" }] }
+
+    markdown = render
+    assert_includes markdown, "**creator:email**"
+    assert_includes markdown, "**owner:email**"
+    example = JSON.parse(markdown[/```json\n(.*?)```/m, 1])
+    assert_equal({ "email" => "a@example.com" }, example["owner"])
+  end
+
   def test_values_with_a_pipe_stay_in_their_table_cells
     pointer("#/definitions/app")["properties"] = {
       "separator" => {

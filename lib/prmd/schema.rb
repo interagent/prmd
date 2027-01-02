@@ -28,6 +28,8 @@ module Prmd
     def initialize(new_data = {}, options = {})
       @data = convert_type_to_array(new_data, options)
       @schemata_examples = {}
+      # Properties whose example is being built, to stop at recursive references
+      @example_path = {}.compare_by_identity
     end
 
     #
@@ -135,8 +137,15 @@ module Prmd
           else
             [items["example"]]
           end
+        elsif @example_path.key?(items["properties"]) || @example_path.key?(value["items"])
+          [] # the items are what this example is part of
         else
-          [schema_example(items)]
+          begin
+            @example_path[value["items"]] = true
+            [schema_example(items)]
+          ensure
+            @example_path.delete(value["items"])
+          end
         end
       elsif value.key?("enum")
         value["enum"][0]
@@ -154,12 +163,20 @@ module Prmd
       if dff_schema.key?("example") || dff_schema.key?("const")
         schema_value_example(dff_schema)
       elsif dff_schema.key?("properties")
-        example = {}
-        dff_schema["properties"].each do |key, value|
-          _, value = dereference(value)
-          example[key] = schema_value_example(value)
+        properties = dff_schema["properties"]
+        return {} if @example_path.key?(properties)
+
+        begin
+          @example_path[properties] = true
+          example = {}
+          properties.each do |key, value|
+            _, value = dereference(value)
+            example[key] = schema_value_example(value)
+          end
+          example
+        ensure
+          @example_path.delete(properties)
         end
-        example
       elsif dff_schema.key?("items")
         schema_value_example(dff_schema)
       end
