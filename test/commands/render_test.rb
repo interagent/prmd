@@ -329,7 +329,8 @@ class InteragentRenderTest < Minitest::Test
     app["definitions"]["metadata"] = { "type" => "object" }
     app["definitions"]["owner"] = {
       "type" => ["object", "null"],
-      "properties" => { "name" => { "type" => "string" } },
+      "properties" => { "name" => { "type" => "string" }, "age" => { "type" => "integer" } },
+      "required" => ["name"],
     }
     app["links"][0]["schema"] = {
       "type" => "object",
@@ -343,7 +344,25 @@ class InteragentRenderTest < Minitest::Test
     required, optional = render.split("#### Curl Example", 2).first.split("#### Optional Parameters", 2)
     assert_includes required, "**metadata** | *object*"
     assert_includes optional, "**owner** | *nullable object*"
-    assert_includes optional, "**owner:name**"
+    assert_equal 1, required.scan("**owner:name**").size
+    refute_includes optional, "**owner:name**"
+    assert_equal 1, optional.scan("**owner**").size
+    assert_equal 1, optional.scan("**owner:age**").size
+    refute_includes required, "**owner:age**"
+  end
+
+  def test_recursive_parameter_stops_at_the_back_reference
+    app = pointer("#/definitions/app")
+    ref = { "$ref" => "#/definitions/app/definitions/node" }
+    app["definitions"]["node"] = {
+      "type" => "object",
+      "example" => {},
+      "properties" => { "child" => ref },
+    }
+    app["links"][0]["schema"] = { "type" => "object", "properties" => { "node" => ref } }
+    markdown = render
+    assert_equal 1, markdown.scan("**node:child**").size
+    refute_includes markdown, "**node:child:child**"
   end
 
   def test_required_parameters_in_referenced_objects

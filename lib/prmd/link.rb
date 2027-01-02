@@ -76,12 +76,15 @@ module Prmd
     def handle_property(property, prefix, required, parents)
       property = resolve(property)
       children = Schema.new(property) if property_is_object?(property["type"])
-      # A leaf or a back-reference still needs a row of its own.
-      if !children&.has_properties? || parents.any? { |props| props.equal?(children.properties) }
-        return categorize_parameter(prefix, property, required)
+      return categorize_parameter(prefix, property, required) unless children&.has_properties?
+
+      # The table also expands properties. Only the classifier should visit children.
+      row = property.reject { |key, _| key == "properties" }
+      if parents.any? { |props| props.equal?(children.properties) }
+        return categorize_parameter(prefix, row, required)
       end
 
-      categorize_parameter(prefix, property, required) if property["type"].include?("null")
+      categorize_parameter(prefix, row, required) if property["type"].include?("null")
       recurse_properties(children, "#{prefix}:", required, parents)
     end
 
